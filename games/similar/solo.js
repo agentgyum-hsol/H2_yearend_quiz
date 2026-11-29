@@ -2,7 +2,7 @@
 // 채점은 이 화면이 미리 계산된 점수표(data/solo.bin, tools/3_solo.mjs)로 바로 하고,
 // 내 기록은 rooms/similar/solo/{pid} 에 남겨 다른 휴대폰에서 이어 하거나 운영 화면이 순위를 볼 수 있게 합니다.
 // 정답을 맞히면 감사 메시지 → '다음'을 누르면 송년회 카운트다운.
-import { ROOM, RANK_CUTOFF, MIN_GAP_MS, SOLO_OPEN_AT, PARTY_AT, PARTY_TITLE, THANKS, THANKS_STYLE, PARTY_INFO,
+import { ROOM, RANK_CUTOFF, MIN_GAP_MS, SOLO_OPEN_AT, PARTY_AT, PARTY_TITLE, THANKS, PARTY_INFO,
   loadStyle, loadWords, esc, norm, resolve, fmtSim, fmtRank, bar, calibrate, now, soloOpen } from "./common.js";
 
 // ── 점수표 ──
@@ -210,7 +210,7 @@ export function mount(el, { db, fs, player }) {
       return `<span class="so-line key">${pre}${key}${[...m[3]].map(ch).join("")}</span>`;
     }).join("");
     const done = d;
-    root.innerHTML = `<div class="so-fx so-thanks" data-v="${THANKS_STYLE()}" role="dialog" aria-label="정답">
+    root.innerHTML = `<div class="so-fx so-thanks" role="dialog" aria-label="정답">
       <canvas class="so-canvas"></canvas>
       <div class="so-ring" aria-hidden="true"></div><div class="so-ring r2" aria-hidden="true"></div>
       <div class="so-inner">

@@ -59,8 +59,6 @@ export const SOLO_OPEN_AT = "2026-12-08T09:00:00+09:00";   // 자율 참여 시�
 export const PARTY_AT = "2026-12-08T13:30:00+09:00";       // 송년회 시작 (카운트다운 목표)
 export const PARTY_TITLE = "2026 H2 CMP 송년회";
 export const THANKS = ["올 한해", "당신의 빛나는", "[노고]에", "감사드립니다"];   // [ ] 안은 정답이라 따로 크게 강조
-// 감사 화면 디자인 시안 (1 골드 스탬프, 2 편지와 도장, 3 타이포 포스터). 주소에 ?thanks=2 처럼 붙여 미리 볼 수 있음
-export const THANKS_STYLE = () => +(new URLSearchParams(location.search).get("thanks") || 1);
 export const PARTY_INFO = [                                                    // 카운트다운 화면 안내 (AG 2026-11-29)
   { icon: "📍", label: "장소", text: "오 리틀 이태리" },
   { icon: "👔", label: "드레스코드", text: "블랙, 브라운, 베이지", swatches: ["#111111", "#6b4226", "#d9c3a0"] },
