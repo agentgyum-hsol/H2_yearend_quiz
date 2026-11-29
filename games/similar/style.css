@@ -187,7 +187,7 @@
 .so-dday b { color: var(--gold); font-weight: 600; }
 .so-clock { font-family: var(--mono); font-size: 2.2rem; color: var(--gold); letter-spacing: .04em; }
 
-.so-fx { position: fixed; inset: 0; z-index: 40; overflow: hidden; display: flex; align-items: center; justify-content: center; text-align: center;
+.so-fx { position: fixed; inset: 0; z-index: 40; overflow: hidden; display: flex; align-items: safe center; justify-content: center; text-align: center;
   padding: max(24px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom)); }
 .so-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .so-inner { position: relative; display: flex; flex-direction: column; align-items: center; gap: 18px; max-width: 560px; width: 100%; }
@@ -241,3 +241,31 @@
 .sh-solo-h { display: flex; gap: 10px; flex-wrap: wrap; align-items: baseline; margin-bottom: 8px; }
 .sh-backup { width: min(820px, 100%); text-align: left; }
 .sh-backup > summary { cursor: pointer; color: var(--muted); }
+
+/* 정답 '노고' 강조: 다른 글자와 확실히 다르게 (AG 2026-11-29) */
+.so-line.key { display: flex; align-items: baseline; justify-content: center; gap: .05em; font-size: clamp(1.5rem, 7vw, 2.4rem); color: #fff1c1; }
+.so-key { position: relative; display: inline-block; margin: 0 .08em; animation: so-stamp .9s cubic-bezier(.2,1.6,.4,1) var(--d) both; }
+.so-key-w { position: relative; z-index: 1; display: inline-block; font-size: clamp(3.4rem, 19vw, 6rem); line-height: 1.05; letter-spacing: .02em;
+  background: linear-gradient(180deg, #fffbe8 0%, #ffe08a 35%, #f2c14e 60%, #c9851f 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 0 14px rgba(242,193,78,.75)) drop-shadow(0 0 40px rgba(224,72,60,.35)); }
+.so-key-w::after { content: ""; position: absolute; left: 4%; right: 4%; bottom: .02em; height: .07em; border-radius: 1em;
+  background: linear-gradient(90deg, transparent, #f2c14e, #fff1c1, #f2c14e, transparent); transform: scaleX(0);
+  animation: so-under .7s ease calc(var(--d) + .45s) both; }
+.so-key-glow { position: absolute; inset: -30% -25%; border-radius: 50%; background: radial-gradient(closest-side, rgba(242,193,78,.45), transparent);
+  animation: so-glow 2.4s ease-in-out calc(var(--d) + .3s) infinite both; }
+@keyframes so-stamp { 0% { opacity: 0; transform: scale(3) rotate(-6deg); filter: blur(10px); } 55% { opacity: 1; transform: scale(.92); filter: none; } 100% { transform: none; } }
+@keyframes so-under { to { transform: scaleX(1); } }
+@keyframes so-glow { 0%, 100% { opacity: .55; transform: scale(.95); } 50% { opacity: 1; transform: scale(1.08); } }
+.so-stat { display: flex; flex-direction: column; gap: 2px; align-items: center; }
+.so-rank { font-size: 1.15rem; color: var(--paper); }
+.so-rank b, .so-rankpill b { color: var(--gold); font-size: 1.15em; }
+.so-rank small, .so-rankpill small { color: var(--muted); }
+
+/* 카운트다운 화면 안내: 장소·드레스코드 */
+.so-info { margin: 0; width: 100%; display: grid; gap: 8px; animation: so-up .8s ease 1s both; }
+.so-info > div { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 14px; padding: 10px 14px; border-radius: 12px;
+  background: rgba(255,255,255,.05); border: 1px solid rgba(242,193,78,.22); text-align: left; }
+.so-info dt { color: var(--muted); font-size: .9rem; }
+.so-info dd { margin: 0; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 1.05rem; }
+.so-sw { display: inline-flex; gap: 4px; }
+.so-sw i { width: 16px; height: 16px; border-radius: 50%; border: 1px solid rgba(255,255,255,.35); }

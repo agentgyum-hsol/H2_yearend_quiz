@@ -2,7 +2,7 @@
 // 채점은 이 화면이 미리 계산된 점수표(data/solo.bin, tools/3_solo.mjs)로 바로 하고,
 // 내 기록은 rooms/similar/solo/{pid} 에 남겨 다른 휴대폰에서 이어 하거나 운영 화면이 순위를 볼 수 있게 합니다.
 // 정답을 맞히면 감사 메시지 → '다음'을 누르면 송년회 카운트다운.
-import { ROOM, RANK_CUTOFF, MIN_GAP_MS, SOLO_OPEN_AT, PARTY_AT, PARTY_TITLE, THANKS,
+import { ROOM, RANK_CUTOFF, MIN_GAP_MS, SOLO_OPEN_AT, PARTY_AT, PARTY_TITLE, THANKS, PARTY_INFO,
   loadStyle, loadWords, esc, norm, resolve, fmtSim, fmtRank, bar, calibrate, now, soloOpen } from "./common.js";
 
 // ── 점수표 ──
@@ -71,6 +71,22 @@ export function mount(el, { db, fs, player }) {
     if (!me || !d || (d.n || 0) >= (me.n || 0)) me = d;
     loaded = true; render();
   }));
+  // 내 순위: 맞힌 사람 문서만 구독 (적은 추측 횟수 → 걸린 시간 순). 맞힌 사람이 생길 때만 읽기가 늘어남
+  let solvers = [];
+  unsubs.push(fs.onSnapshot(fs.query(fs.collection(db, ...ROOM, "solo"), fs.where("solvedAt", ">", 0)), s => {
+    solvers = s.docs.map(d => ({ id: d.id, n: d.data().n, t: d.data().solvedMs ?? 0, at: d.data().solvedAt }));
+    updateRank();
+  }, e => console.warn("solo rank", e)));
+  function myRank() {
+    if (!solved()) return null;
+    const all = solvers.some(x => x.id === player.id) ? solvers : [...solvers, { id: player.id, n: me.n, t: me.solvedMs ?? 0, at: me.solvedAt }];
+    all.sort((a, b) => a.n - b.n || a.t - b.t || a.at - b.at);
+    return { rank: all.findIndex(x => x.id === player.id) + 1, total: all.length };
+  }
+  function updateRank() {
+    const r = myRank();
+    root.querySelectorAll("[data-rank]").forEach(e => { e.innerHTML = r ? `현재 <b>${r.rank}위</b> <small>/ 맞힌 ${r.total}명</small>` : ""; });
+  }
   tick = setInterval(() => {
     if (state() !== drawn) render();
     else updateClock();
@@ -181,20 +197,31 @@ export function mount(el, { db, fs, player }) {
 
   // ── 정답: 감사 메시지 ──
   function renderThanks() {
-    let k = 0;
-    const lines = THANKS.map((t, li) => `<span class="so-line ${li === 1 ? "big" : ""}">${[...t].map(c => `<i style="--d:${(0.9 + (k++) * 0.07).toFixed(2)}s">${c === " " ? "&nbsp;" : esc(c)}</i>`).join("")}</span>`).join("");
-    const done = 0.9 + k * 0.07;
+    // 글자마다 차례로 등장. [정답]은 앞 글자가 다 나온 뒤 잠깐 쉬었다가 크게 찍히듯 등장 (불꽃도 그때 한 번 더)
+    let d = 0.9, keyAt = null;
+    const ch = c => { const h = `<i style="--d:${d.toFixed(2)}s">${c === " " ? "&nbsp;" : esc(c)}</i>`; d += 0.07; return h; };
+    const lines = THANKS.map(t => {
+      const m = t.match(/^(.*)\[(.+)\](.*)$/);
+      if (!m) return `<span class="so-line">${[...t].map(ch).join("")}</span>`;
+      const pre = [...m[1]].map(ch).join("");
+      d += 0.35; keyAt = d;
+      const key = `<span class="so-key" style="--d:${d.toFixed(2)}s"><span class="so-key-w">${esc(m[2])}</span><span class="so-key-glow" aria-hidden="true"></span></span>`;
+      d += 0.9;
+      return `<span class="so-line key">${pre}${key}${[...m[3]].map(ch).join("")}</span>`;
+    }).join("");
+    const done = d;
     root.innerHTML = `<div class="so-fx so-thanks" role="dialog" aria-label="정답">
       <canvas class="so-canvas"></canvas>
       <div class="so-ring" aria-hidden="true"></div><div class="so-ring r2" aria-hidden="true"></div>
       <div class="so-inner">
         <div class="so-badge">🎉 정답! <b>${esc(me?.list?.at(-1)?.w || "")}</b></div>
-        <h1 class="so-msg" aria-label="${esc(THANKS.join(" "))}">${lines}<span class="so-shine" style="--d:${done.toFixed(2)}s" aria-hidden="true"></span></h1>
-        <p class="so-stat" style="--d:${(done + 0.4).toFixed(2)}s">${me?.n || 0}번째 추측으로 맞혔어요 · ${fmtTime(me?.solvedMs)}</p>
+        <h1 class="so-msg" aria-label="${esc(THANKS.join(" ").replace(/[[\]]/g, ""))}">${lines}<span class="so-shine" style="--d:${done.toFixed(2)}s" aria-hidden="true"></span></h1>
+        <p class="so-stat" style="--d:${(done + 0.4).toFixed(2)}s"><span class="so-rank" data-rank></span><span class="muted">${me?.n || 0}번 만에 · ${fmtTime(me?.solvedMs)}</span></p>
         <button class="btn primary so-next" style="--d:${(done + 0.9).toFixed(2)}s" id="soNext">다음 ›</button>
       </div></div>`;
     root.querySelector("#soNext").onclick = () => { view = "landing"; render(); };
-    startFx(root.querySelector(".so-canvas"), "burst");
+    startFx(root.querySelector(".so-canvas"), "burst", keyAt);
+    updateRank();
   }
 
   // ── 송년회 카운트다운 ──
@@ -209,15 +236,17 @@ export function mount(el, { db, fs, player }) {
         <p class="so-when">${at.M}월 ${at.D}일 (${at.w}) ${ampm(at)}</p>
         <div class="so-cd" id="soCd" aria-live="off"></div>
         <p class="so-tag" id="soTag">올해의 마지막 축제가 곧 시작됩니다 🥂</p>
+        <dl class="so-info">${PARTY_INFO.map(x => `<div><dt><span class="emoji" aria-hidden="true">${x.icon}</span> ${esc(x.label)}</dt>
+          <dd>${esc(x.text)}${x.swatches ? `<span class="so-sw" aria-hidden="true">${x.swatches.map(c => `<i style="background:${c}"></i>`).join("")}</span>` : ""}</dd></div>`).join("")}</dl>
         <div class="so-foot">
-          ${solved() ? `<span class="pill">H2맨틀 정답 ✓ · ${me.n}번째 추측</span><button class="btn" id="soAgain">감사 메시지 다시 보기</button>`
+          ${solved() ? `<span class="pill so-rankpill">H2맨틀 정답 ✓ · <span data-rank></span></span><button class="btn" id="soAgain">감사 메시지 다시 보기</button>`
             : `<button class="btn primary" id="soBack">H2맨틀 계속하기</button>`}
         </div>
       </div></div>`;
     root.querySelector("#soAgain")?.addEventListener("click", () => { view = "thanks"; render(); });
     root.querySelector("#soBack")?.addEventListener("click", () => { view = "play"; render(); });
     startFx(root.querySelector(".so-canvas"), "snow");
-    updateClock();
+    updateClock(); updateRank();
   }
 
   let lastCd = "";
@@ -249,7 +278,7 @@ export function mount(el, { db, fs, player }) {
   }
 
   // ── 모션그래픽: 금빛 불꽃(burst)·떠오르는 빛가루 / 눈(snow) ──
-  function startFx(canvas, mode) {
+  function startFx(canvas, mode, keyAt) {
     stopFx();
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
@@ -266,6 +295,7 @@ export function mount(el, { db, fs, player }) {
     const flake = (y) => P.push({ x: rnd(0, W), y: y ?? -10, vx: rnd(-.3, .3), vy: rnd(.4, 1.3), life: 1e9, age: 0, r: rnd(1, 3.2), c: "#ffffff", k: "snow", ph: rnd(0, 6) });
     const stars = Array.from({ length: 60 }, () => ({ x: Math.random(), y: Math.random() * .7, r: rnd(.4, 1.4), ph: rnd(0, 6) }));
     let frame = 0, raf = 0;
+    const keyFrame = keyAt ? Math.round((keyAt + 0.25) * 60) : 0;   // 정답 글자가 찍히는 순간
     if (mode === "burst" && !calm) { for (let i = 0; i < 160; i++) spark(W / 2, H * .42, 9); }
     if (mode === "snow") for (let i = 0; i < (calm ? 40 : 90); i++) flake(rnd(0, H));
     const loop = () => {
@@ -274,7 +304,12 @@ export function mount(el, { db, fs, player }) {
       if (mode === "snow") {
         for (const s of stars) { ctx.globalAlpha = .25 + .35 * Math.sin(frame / 40 + s.ph) ** 2; ctx.fillStyle = "#fff1c1"; ctx.beginPath(); ctx.arc(s.x * W, s.y * H, s.r, 0, 7); ctx.fill(); }
       } else {
-        if (!calm && (frame === 40 || frame === 75)) for (let i = 0; i < 90; i++) spark(rnd(W * .2, W * .8), rnd(H * .2, H * .5), 7);
+        if (!calm && frame === 40) for (let i = 0; i < 90; i++) spark(rnd(W * .2, W * .8), rnd(H * .2, H * .5), 7);
+        if (!calm && keyFrame && frame === keyFrame) {
+          const k = canvas.parentElement.querySelector(".so-key-w")?.getBoundingClientRect(), c = canvas.getBoundingClientRect();
+          const x = k ? k.left + k.width / 2 - c.left : W / 2, y = k ? k.top + k.height / 2 - c.top : H / 2;
+          for (let i = 0; i < 200; i++) spark(x, y, 11);
+        }
         if (frame % (calm ? 12 : 4) === 0) mote();
       }
       ctx.globalCompositeOperation = "lighter";
