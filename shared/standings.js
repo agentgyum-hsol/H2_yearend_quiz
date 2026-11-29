@@ -1,7 +1,7 @@
 // 메인(운영 로비)에 보여 줄 게임별 순위와 우승자.
 // 게임 모듈을 불러오지 않고, 각 게임이 DB에 남긴 결과만 읽습니다.
 //   이모지·H2맨틀: rooms/{id}/board/current.rows (rank 포함)
-//   임삼성: rooms/invest/portfolios/* (정산 때 rank 를 적어 둠)
+//   임삼성: rooms/invest/portfolios/t1~t10 (팀전, 정산 때 rank 를 적어 둠. 예전 개인전 문서는 무시)
 // 게임이 끝났는지는 rooms/{id}.phase === "final" 로 판단합니다.
 import { GAMES } from "./games.js";
 import { pickWinner } from "./winners.js";
@@ -18,7 +18,7 @@ function won(v) {
 
 // 순위 목록을 그대로 다시 등수로: rank 가 없으면 순서대로, 같은 값이면 같은 등수
 function invRows(docs) {
-  const rows = docs.map(d => ({ id: d.id, ...d.data() }))
+  const rows = docs.filter(d => /^t\d+$/.test(d.id)).map(d => ({ id: d.id, ...d.data() }))
     .sort((a, b) => (a.rank ?? 1e9) - (b.rank ?? 1e9) || (Math.round(b.value) - Math.round(a.value)) || ((a.totalTime ?? 0) - (b.totalTime ?? 0)));
   return rows.map((r, i) => ({ id: r.id, nick: r.nick, rank: r.rank ?? i + 1, label: won(r.value || 0) }));
 }

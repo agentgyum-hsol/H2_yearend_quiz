@@ -6,7 +6,7 @@
 const SUBS = {
   similar: ["guesses", "feedback", "feed", "rounds", "board"],
   emoji: ["answers", "results", "scores", "board"],
-  invest: ["portfolios"],   // + trades_/votes_{runId}_{라운드} (아래에서 따로)
+  invest: ["portfolios"],   // + trades_/votes_{runId}_{라운드} (아래에서 따로). 팀 구성(members)은 게임 초기화로 지우지 않고 wipeAll 에서만 지움
 };
 
 async function wipeDocs(db, fs, docs) {
@@ -43,6 +43,7 @@ export async function wipeAll(db, fs, { uid } = {}) {
     ...players,
     ...await refsOf(db, fs, "winners"),
     ...await refsOf(db, fs, "rooms", "tutorial", "practice"),
+    ...await refsOf(db, fs, "rooms", "invest", "members"),
     fs.doc(db, "rooms", "playersBackup"),
     fs.doc(db, "rooms", "tutorial"),
   ];

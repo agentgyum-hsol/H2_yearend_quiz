@@ -12,6 +12,28 @@ export const MARKET_WALL = MARKET_SECONDS + FLASH_SECONDS; // 본장 실제 길�
 export const TOP_N = 5;
 export const BOSS_TAG = '반도체 30년 외길 · 적중률 9할'; // 임삼성 회장 소개(믿음직하게 보여야 헛다리가 반전이 됨)
 export const AUTO_ORDER_MS = 3000;     // 슬라이더에서 손 떼고 이 시간 동안 안 건드리면 자동 주문
+// 팀전: 참가자는 폰에서 1~10팀 중 하나를 고르고(운영자도 옮길 수 있음), 팀마다 포트폴리오 하나를 같이 굴림.
+//   rooms/invest/members/{참가자 id} = { nick, team(1~10|null), seenAt }   ← 소속과 시계 맞춤
+//   rooms/invest/portfolios/t{번호}  = 팀 자산 (정산 때 rank 를 적어 둠)
+//   주문(trades_…)의 pid 는 팀 id(t3), by·nick 은 주문한 대표
+//   팀 대표: 운영자가 지정(members/{id}.rep = true). 대표 폰에서만 주문. 아직 안 정했으면 이름순 첫 팀원이 임시 대표
+export const TEAM_COUNT = 10;
+export const TEAMS = Array.from({ length: TEAM_COUNT }, (_, i) => ({ id: 't' + (i + 1), no: i + 1, name: (i + 1) + '팀' }));
+export const teamId = no => (no >= 1 && no <= TEAM_COUNT ? 't' + no : null);
+export const teamName = id => (String(id || '').startsWith('t') ? String(id).slice(1) + '팀' : '');
+export const isTeamId = id => TEAMS.some(t => t.id === id);
+// 새 팀 포트폴리오(시작 자금)
+export const newTeamPort = id => ({ nick: teamName(id), value: START_MONEY, hist: [START_MONEY], lastAlloc: ZERO_ALLOC(), roundRet: 0,
+  prevRank: null, rank: null, total: null, settledRound: -1, totalTime: 0, roundTime: 0, trades: 0 });
+const ZERO_ALLOC = () => ({ dram: 0, nand: 0, gold: 0, btc: 0 });
+// 팀 대표 { id, nick, fixed(운영자가 지정했는지) } | null. members: { [참가자 id]: { nick, team, rep } }
+export function repOf(members, tid) {
+  const list = Object.entries(members || {}).filter(([, m]) => teamId(m.team) === tid)
+    .sort(([, a], [, b]) => String(a.nick).localeCompare(String(b.nick), 'ko'));
+  const fixed = list.find(([, m]) => m.rep);
+  const pick = fixed || list[0];
+  return pick ? { id: pick[0], nick: pick[1].nick, fixed: !!fixed } : null;
+}
 export const ALL_IN_SECONDS = 5;       // 프리장에서 모두 시초 주문을 내면 이 초 뒤 본장 시작                 // 최종 화면에 공개하는 순위
 
 export const ASSETS = [
