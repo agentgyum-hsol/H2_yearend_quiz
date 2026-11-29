@@ -44,8 +44,9 @@
 .inv-host main>.wrap{height:100%}
 .inv-host h1{font-size:clamp(2.6rem,7vw,5rem);line-height:1.05}
 .inv-host h2{font-size:clamp(1.8rem,4.2vw,3rem);line-height:1.15}
-.inv-host .bar{flex:none;background:rgba(11,18,38,.95);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px);z-index:5}
-.inv-host .bar .wrap{display:flex;gap:12px;align-items:center;padding-block:12px;flex-wrap:wrap}
+/* 아래 진행 막대: H2맨틀 style.css 의 전역 .bar(높이 10px, overflow:hidden)와 겹치지 않게 inv-bar 라는 이름을 씀 */
+.inv-host .inv-bar{flex:none;background:rgba(11,18,38,.95);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px);z-index:5}
+.inv-host .inv-bar .wrap{display:flex;gap:12px;align-items:center;padding-block:12px;flex-wrap:wrap}
 .inv-host .steps{display:flex;gap:6px;margin-right:auto;flex-wrap:wrap;align-items:center}
 .inv-host .step{font-size:.8rem;padding:4px 10px;border-radius:99px;border:1px solid var(--line);color:var(--muted)}
 .inv-host .step.on{background:var(--accent);color:#1a1300;border-color:var(--accent);font-weight:700}
