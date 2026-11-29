@@ -2,7 +2,7 @@
 // 채점은 이 화면이 미리 계산된 점수표(data/solo.bin, tools/3_solo.mjs)로 바로 하고,
 // 내 기록은 rooms/similar/solo/{pid} 에 남겨 다른 휴대폰에서 이어 하거나 운영 화면이 순위를 볼 수 있게 합니다.
 // 정답을 맞히면 감사 메시지 → '다음'을 누르면 송년회 카운트다운.
-import { ROOM, RANK_CUTOFF, MIN_GAP_MS, SOLO_OPEN_AT, PARTY_AT, PARTY_TITLE, THANKS, PARTY_INFO,
+import { ROOM, RANK_CUTOFF, MIN_GAP_MS, SOLO_OPEN_AT, PARTY_AT, PARTY_TITLE, THANKS, PARTY_INFO, SOLO_HINTS, hintFlash,
   loadStyle, loadWords, esc, norm, resolve, fmtSim, fmtRank, bar, calibrate, now, soloOpen } from "./common.js";
 
 // ── 점수표 ──
@@ -28,6 +28,7 @@ function loadTable() {
     const out = (w, x, r) => ({ w, s: show(x), r: r <= RANK_CUTOFF ? r : null });
     return {
       has,
+      at(r) { const i = order[r - 1]; return i == null ? null : { w: words[i], s: show(sorted[r - 1]), r }; },
       lookup(word) {
         const hit = resolve(word, has);
         if (!hit) return null;
@@ -123,7 +124,9 @@ export function mount(el, { db, fs, player }) {
       <ul class="rules">
         <li>진행자 없이 각자 편할 때 풀면 돼요</li>
         <li>비밀 단어 하나를 맞히는 게임이에요. 아무 단어나 넣으면 얼마나 가까운지 <b>유사도</b>와 <b>순위</b>가 나와요</li>
-        <li><b>적은 횟수</b>로 맞힐수록 높은 순위예요</li>
+        <li><b>적은 횟수</b>로 맞힐수록 높은 순위예요. 시간 제한은 없어요</li>
+        <li>틀린 횟수가 ${SOLO_HINTS.map(h => h.after).join(", ")}번이 되면 ${SOLO_HINTS.map(h => h.rank).join(", ")}위 단어를 힌트로 보여 줘요</li>
+        <li>개인전이에요. 정답은 <b>비밀</b>로! 알려 주면 내 수상 기회가 줄어요 🤫</li>
         <li>진행자가 다른 게임을 시작하면 화면이 자동으로 바뀝니다</li>
       </ul></div>`;
     updateClock();
@@ -134,7 +137,8 @@ export function mount(el, { db, fs, player }) {
     const ready = tbl && loaded;
     root.innerHTML = `
       <div class="sp-meta"><span class="pill">H2맨틀 · 자율 참여</span><button class="so-dday" id="soDday" type="button" aria-label="송년회 카운트다운 보기"></button></div>
-      <ul class="rules so-rules"><li>비밀 단어를 맞혀 보세요. <b>적은 횟수</b>로 맞힐수록 높은 순위</li><li>유사도가 높은 단어를 따라가세요 (1위 단어가 90점쯤)</li></ul>
+      <ul class="rules so-rules"><li>비밀 단어를 맞혀 보세요. <b>적은 횟수</b>로 맞힐수록 높은 순위</li><li>유사도가 높은 단어를 따라가세요 (1위 단어가 90점쯤)</li><li>정답은 비밀로! 🤫</li></ul>
+      <div class="sp-hints" id="soHints"></div>
       <form id="spForm" autocomplete="off">
         <input class="field" id="spText" maxlength="12" placeholder="${ready ? "단어를 넣어 보세요" : tblErr ? "점수표를 못 받았어요. 새로고침해 주세요" : "불러오는 중…"}" enterkeyhint="send" autocapitalize="off" spellcheck="false" ${ready ? "" : "disabled"}>
         <button class="btn primary" id="spBtn" type="submit" ${ready ? "" : "disabled"}>추측</button>
@@ -180,6 +184,15 @@ export function mount(el, { db, fs, player }) {
     } finally { input.focus?.(); }
   }
 
+  // 틀린 횟수에 따라 열리는 힌트. 기록에 따로 남기지 않고 횟수로 매번 계산
+  function renderHints(wrong) {
+    const box = root.querySelector("#soHints"); if (!box || !tbl) return;
+    const open = SOLO_HINTS.filter(h => wrong >= h.after).map(h => ({ ...tbl.at(h.rank), at: null }));
+    const next = SOLO_HINTS.find(h => wrong < h.after);
+    box.innerHTML = open.map(h => `<span class="${hintFlash(h)}"><small>💡 ${h.r}위 힌트</small> ${esc(h.w)}</span>`).join("")
+      + (next && !solved() ? `<small class="muted so-next-hint">${next.after - wrong}번 더 틀리면 ${next.rank}위 힌트</small>` : "");
+  }
+
   function rowHtml(x, i, cls = "") {
     return `<div class="sp-row ${x.r === 0 ? "hit" : ""} ${cls}"><span class="i mono">${i ?? ""}</span><span class="w">${esc(x.w)}</span><span class="s mono">${fmtSim(x.s)}</span>
       <span class="r">${bar(x.r, `solo:${x.w}`)}<small class="mono">${fmtRank(x.r)}</small></span></div>`;
@@ -190,6 +203,7 @@ export function mount(el, { db, fs, player }) {
     const last = list.find(x => x.w === lastWord);
     root.querySelector("#spLast").innerHTML = last ? `<div class="muted" style="font-size:.85rem">방금 넣은 단어</div>${rowHtml(last, last.i, "latest")}` : "";
     root.querySelector("#soCount").textContent = list.length ? `내 추측 ${list.length}번` : "";
+    renderHints(list.length);
     const rows = [...list].sort((a, b) => b.s - a.s);
     box.innerHTML = rows.length ? rows.map(x => rowHtml(x, x.i)).join("")
       : `<p class="muted" style="text-align:center">아직 추측이 없어요. 아무 단어나 시작해 보세요!</p>`;

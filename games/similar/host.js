@@ -270,9 +270,9 @@ export function mount(el, { db, fs }) {
     const open = soloOpen();
     return `<div class="card sh-solo">
       <div class="sh-solo-h"><b>자율 참여 현황</b> <span class="muted">${open ? "열림" : `${new Date(SOLO_OPEN_AT).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" })}에 열림`} · 참여 ${solo.length}명 · 정답 <b style="color:var(--pine)">${ok.length}</b>명</span></div>
-      <div class="sh-board">${ok.slice(0, 10).map((p, i) => `<div><span class="r">${i + 1}</span><span class="n">${esc(p.nick)}</span><span class="d mono">${fmtTime(p.solvedMs)}</span><span class="s">${p.n}번</span></div>`).join("")
+      <div class="sh-board">${ok.slice(0, 10).map((p, i) => `<div><span class="r">${i + 1}</span><span class="n">${esc(p.nick)}</span><span class="d"></span><span class="s"></span></div>`).join("")
         || `<span class="muted">아직 맞힌 사람이 없어요</span>`}</div>
-      ${no.length ? `<div class="muted" style="font-size:.9rem;margin-top:6px">도전 중 ${no.length}명 · 가장 가까이 간 순위 ${fmtRank(no[0].best?.r ?? null)}</div>` : ""}
+      ${no.length ? `<div class="muted" style="font-size:.9rem;margin-top:6px">도전 중 ${no.length}명</div>` : ""}
     </div>`;
   }
 

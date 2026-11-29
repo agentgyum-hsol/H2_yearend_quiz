@@ -40,12 +40,22 @@ export function mountTutorialHost({ db, fs }) {
     players = s.docs.map(d => ({ id: d.id, nick: d.data().nick, at: d.data().joinedAt })).sort((a, b) => t(a.at) - t(b.at));
     if (tut?.steps[st?.step]?.waiting) render();
   });
+  // H2맨틀 마지막 쪽: 자율 참여 기록 (설명이 H2맨틀일 때만 구독)
+  let solo = [], soloUnsub = null;
+  function watchSolo(on) {
+    if (on && !soloUnsub) soloUnsub = fs.onSnapshot(fs.collection(db, "rooms", "similar", "solo"), s => {
+      solo = s.docs.map(d => ({ id: d.id, nick: d.data().nick, n: d.data().n, solvedAt: d.data().solvedAt ?? null, solvedMs: d.data().solvedMs ?? null }));
+      if (tut?.steps[st?.step]?.waiting) render();
+    });
+    if (!on && soloUnsub) { soloUnsub(); soloUnsub = null; }
+  }
   const loaded = new Map();
   const get = id => { if (!loaded.has(id)) loaded.set(id, loadTutorial(id)); return loaded.get(id); };
 
   const unsub = fs.onSnapshot(ref, async s => {
     st = s.exists() ? s.data() : null;
-    if (!st?.on) { ov.hidden = true; watchPractice(null); return; }
+    if (!st?.on) { ov.hidden = true; watchPractice(null); watchSolo(false); return; }
+    watchSolo(st.gameId === "similar");
     tut = await get(st.gameId);
     watchPractice(st.run);
     render();
@@ -68,7 +78,7 @@ export function mountTutorialHost({ db, fs }) {
     ov.innerHTML = `
       <header class="tu-top"><span class="tu-game"><span class="emoji" aria-hidden="true">${tut.emoji}</span> ${esc(tut.title)} 설명</span>
         <span class="tu-dots" aria-label="${i + 1}/${n}단계">${tut.steps.map((_, k) => `<i class="${k === i ? "on" : k < i ? "done" : ""}"></i>`).join("")}</span></header>
-      <div class="tu-body"><h2>${esc(step.title)}</h2><div class="tu-main">${step.big({ docs, players })}</div></div>
+      <div class="tu-body"><h2>${esc(step.title)}</h2><div class="tu-main">${step.big({ docs, players, solo })}</div></div>
       <footer class="tu-ctl">
         <button class="btn" data-go="-1" ${i === 0 ? "disabled" : ""}>← 이전</button>
         <span class="muted mono">${i + 1} / ${n}</span>
@@ -117,6 +127,15 @@ export function watchTutorial({ db, fs, uid }) {
   ov.className = "tu-phone"; ov.hidden = true; ov.setAttribute("aria-live", "polite");
   document.body.appendChild(ov);
   let st = null, tut = null, player = null, comp = null, compKey = null;
+  // H2맨틀 마지막 쪽: 자율 참여 기록 (설명이 H2맨틀일 때만 구독)
+  let solo = [], soloUnsub = null;
+  function watchSolo(on) {
+    if (on && !soloUnsub) soloUnsub = fs.onSnapshot(fs.collection(db, "rooms", "similar", "solo"), s => {
+      solo = s.docs.map(d => ({ id: d.id, nick: d.data().nick, n: d.data().n, solvedAt: d.data().solvedAt ?? null, solvedMs: d.data().solvedMs ?? null }));
+      if (tut?.steps[st?.step]?.waiting) render();
+    });
+    if (!on && soloUnsub) { soloUnsub(); soloUnsub = null; }
+  }
   const loaded = new Map();
   const get = id => { if (!loaded.has(id)) loaded.set(id, loadTutorial(id)); return loaded.get(id); };
 
