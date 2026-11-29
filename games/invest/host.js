@@ -37,7 +37,7 @@ export function mount(el, ctx) {
   root.className = 'inv inv-host';
   root.innerHTML = `<header class="ticker"><div class="wrap" data-r="ticker"></div></header>
     <main><div class="wrap" data-r="stage"></div></main>
-    <nav class="bar" aria-label="게임 진행"><div class="wrap" data-r="bar"></div></nav>`;
+    <nav class="inv-bar" aria-label="게임 진행"><div class="wrap" data-r="bar"></div></nav>`;
   el.appendChild(root);
   const $ = k => root.querySelector(`[data-r="${k}"]`);
 
