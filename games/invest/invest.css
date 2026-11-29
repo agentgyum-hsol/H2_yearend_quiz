@@ -261,3 +261,27 @@
   .inv-host .side-board li{padding:3px 8px}
   .inv-host .side-board .nm{font-size:.95rem}
 }
+
+/* ---------- 팀전 ---------- */
+.inv-host .teams{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.inv-host .team{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.inv-host .team.empty{opacity:.55}
+.inv-host .team-h{display:flex;justify-content:space-between;align-items:baseline}
+.inv-host .team .names{max-height:none;gap:4px}
+.inv-host .chip{border:1px solid transparent;background:var(--panel);font-size:.85rem;padding:3px 9px}
+.inv-host .chip:hover{border-color:var(--muted)}
+.inv-host .chip.on{border-color:var(--accent);color:var(--accent)}
+.inv-host .mover{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:rgba(255,196,61,.1);border:1px solid var(--accent);border-radius:10px;padding:8px 10px}
+.inv-host .team-btns{display:flex;flex-wrap:wrap;gap:4px}
+.inv-host .team-btns .btn{padding:6px 11px;font-size:.95rem}
+.inv-host .side-board .mem{display:block;font-weight:400;font-size:.72rem;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.inv-play .team-pick{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.inv-play .team-pick button{border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:12px 4px;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:64px}
+.inv-play .team-pick button b{font-family:var(--f-display);font-size:1.35rem;font-weight:400}
+.inv-play .team-pick button span{font-size:.75rem;color:var(--muted)}
+.inv-play .team-pick button.on{border-color:var(--accent);background:rgba(255,196,61,.14)}
+.inv-play .team-pick button.on b{color:var(--accent)}
+.inv-play .mates{font-size:.85rem;color:var(--muted);grid-column:1/-1}
+.inv-play .who{font-size:.85rem;color:var(--muted)}
+.inv-play .who b{color:var(--fg)}
+.inv-host .chip.rep{border-color:rgba(255,196,61,.6);font-weight:700}

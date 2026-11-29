@@ -343,6 +343,7 @@ function renderWinners() {
       const bits = [];
       if (w.skipped.length) bits.push(`${w.skipped.map(esc).join(", ")}님은 다른 게임 우승이라 ${w.rank}위가 우승`);
       if (w.tied.length) bits.push(`${w.tied.map(esc).join(", ")} 공동 1위`);
+      if (winners[g.id]?.members?.length) bits.push(winners[g.id].members.map(esc).join(", "));
       if (!w.confirmed) bits.push("운영자 확정 전");
       sub = bits.join(" · ");
     }
