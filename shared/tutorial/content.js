@@ -52,9 +52,9 @@ async function similarSteps(g) {
 
   return [
     // AG 2026-11-29: 라운드 없는 단판, 시간 제한 없음, 각자 휴대폰으로 자율 참여
-    { title: `${g.title}`, big: () => `${big(g.emoji)}<p class="tu-lead">비밀 단어 하나를 <b>추리</b>하는 게임이에요.</p>${li(["라운드 없이 <b>단판</b>, 시간 제한 없음", `${openText}부터 각자 휴대폰으로 편할 때 풀어요`, "단어를 넣을 때마다 비밀 단어와 얼마나 가까운지 알려 줘요"])}`,
-      phone: li(["라운드 없이 단판, 시간 제한 없음", "비밀 단어를 추리해서 맞히세요"]) },
-    { title: "단어를 넣으면 이렇게 나와요", big: () => `<p class="tu-lead">비밀 단어가 <b>?</b>일 때 예시</p>${table(ex)}${li(["<b>유사도</b>: 뜻이 가까울수록 높아요. 100이면 정답", `<b>순위</b>: 비밀 단어와 가장 가까운 단어가 1위. ${CUT}위 밖이면 멀어요`, "<b>적은 횟수</b>로 맞힐수록 좋아요"])}`,
+    { title: `${g.title}`, big: () => `${big(g.emoji)}<p class="tu-lead">정답 단어 하나를 <b>추리</b>하는 게임이에요.</p>${li(["라운드 없이 <b>단판</b>, 시간 제한 없음", `${openText}부터 각자 휴대폰으로 편할 때 풀어요`, "단어를 넣을 때마다 정답 단어와 얼마나 가까운지 알려 줘요"])}`,
+      phone: li(["라운드 없이 단판, 시간 제한 없음", "정답 단어를 추리해서 맞히세요"]) },
+    { title: "단어를 넣으면 이렇게 나와요", big: () => `<p class="tu-lead">정답 단어가 <b>?</b>일 때 예시</p>${table(ex)}${li(["<b>유사도</b>: 뜻이 가까울수록 높아요. 100이면 정답", `<b>순위</b>: 정답 단어와 가장 가까운 단어가 1위. ${CUT}위 밖이면 멀어요`, "<b>적은 횟수</b>로 맞힐수록 좋아요"])}`,
       phone: table(ex) + li(["유사도가 높을수록, 순위가 1에 가까울수록 정답에 가까워요"]) },
     { title: "정답은 비밀로! 🤫", big: () => `${big("🤫")}${li(["<b>개인전</b>이에요. 정답이나 가까운 단어를 알려 주면 <b>내 수상 기회가 줄어요</b>", "맞혀도 비밀을 지켜 주세요", `막히면 힌트: 틀린 횟수가 ${SH.map(h => `<b>${h.after}번</b>`).join(", ")}이 되면 ${SH.map(h => `<b>${h.rank}위</b>`).join(", ")} 단어를 차례로 보여 줘요`])}`,
       phone: li(["개인전이라 정답은 비밀로!", `틀린 횟수 ${SH.map(h => h.after).join("·")}번에 ${SH.map(h => h.rank).join("·")}위 힌트`]) },
@@ -69,14 +69,13 @@ async function similarSteps(g) {
       big: live => { const solved = byAt(live.docs.filter(d => d.solved)).map(d => d.nick);
         return `<p class="tu-answer">${esc(P.WORD)}</p>${solved.length ? `<p class="tu-lead">맞힌 사람 ${solved.length}명</p>${chips(solved)}` : ""}<p class="muted" style="margin:6px 0">가장 가까운 단어</p>${table(p.top(8).map(x => row(esc(x.w), x)))}`; },
       phone: "" },
-    { // 마지막 쪽: 지금까지 참가한 사람 수와 맞힌 사람 순위 (횟수는 숨김)
+    { // 마지막 쪽: 지금까지 참가한 사람 수와 맞힌 사람 수만 (순위·이름은 숨김, AG 2026-11-29)
       title: "지금까지 H2맨틀", waiting: true,
       big: live => {
         const solo = live.solo || [];
-        const ok = solo.filter(p => p.solvedAt != null).sort((a, b) => a.n - b.n || (a.solvedMs ?? 0) - (b.solvedMs ?? 0) || a.solvedAt - b.solvedAt);
-        return `<div class="tu-count"><b class="mono">${solo.length}</b><span class="muted">명 참가</span></div>
-          ${ok.length ? `<p class="tu-lead">맞힌 사람 <b>${ok.length}</b>명</p><ol class="tu-rank">${ok.slice(0, 10).map((p, i) => `<li><b class="mono">${i + 1}위</b> ${esc(p.nick)}</li>`).join("")}</ol>`
-            : `<p class="muted">아직 맞힌 사람이 없어요</p>`}`;
+        const ok = solo.filter(p => p.solvedAt != null).length;
+        return `<div class="tu-stats"><div class="tu-count"><b class="mono">${solo.length}</b><span class="muted">명 참가</span></div>
+          <div class="tu-count"><b class="mono">${ok}</b><span class="muted">명 정답</span></div></div>`;
       },
       phone: `<p class="tu-lead">정답은 비밀로! 🤫 지금 바로 휴대폰에서 풀 수 있어요.</p>` },
   ];

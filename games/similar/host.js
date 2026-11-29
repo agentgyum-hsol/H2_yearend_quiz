@@ -1,4 +1,4 @@
-// H2맨틀 운영자 화면 (프로젝터용). 비밀 단어를 갖고 있고, 참가자 추측을 채점합니다.
+// H2맨틀 운영자 화면 (프로젝터용). 정답 단어를 갖고 있고, 참가자 추측을 채점합니다.
 import { ROOM, GAME_ID, TITLE, ROUNDS, FEED_TOP, FEED_RECENT, FEED_EVERY_MS, DURATION_MS, EXTEND_MS, GRACE_MS, HINT_RANKS,
   solvePoints, nearPoints, SOLO_OPEN_AT, soloOpen, loadStyle, esc, norm, fmtSim, fmtRank, hintFlash, feedBoard, ranked } from "./common.js";
 import { loadEngine, SUGGEST, PARTY_ANSWERS } from "./engine.js";
@@ -9,7 +9,7 @@ import { watchWinners, pickWinner, otherGameTitle, confirmWinner, clearWinner } 
 const TOP_N = 5; // 최종 발표에서 공개하는 등수
 const TITLES = Object.fromEntries(GAMES.map(g => [g.id, g.title]));
 const LOBBY = { phase: "lobby", round: 0, startedAt: null, duration: DURATION_MS, hints: [], finalStep: 0 };
-const ANS_KEY = "similar-answers"; // 비밀 단어는 이 브라우저에만 저장
+const ANS_KEY = "similar-answers"; // 정답 단어는 이 브라우저에만 저장
 
 function loadAnswers() {
   try { const a = JSON.parse(localStorage.getItem(ANS_KEY) || "[]"); if (Array.isArray(a)) return a; } catch {}
@@ -134,7 +134,7 @@ export function mount(el, { db, fs }) {
     finally { writing = false; }
   }
 
-  // ── 모두의 추측: 다른 사람의 단어와 순위를 공개해 함께 추리. 비밀 단어(정답)만 가림 ──
+  // ── 모두의 추측: 다른 사람의 단어와 순위를 공개해 함께 추리. 정답 단어(정답)만 가림 ──
   // rooms/similar/feed/current 문서 하나에 모아 2초에 한 번까지만 씀 (참가자 50명이 이 문서 하나만 구독)
   let feed = null, feedSig = null, feedTimer = null, feedAt = 0;
   function buildFeed(events) {
@@ -161,7 +161,7 @@ export function mount(el, { db, fs }) {
 
   // ── 진행 동작 ──
   async function startRound(r) {
-    if (!table(r)) { alertBox(`${r + 1}라운드 비밀 단어를 먼저 정해 주세요.`); return; }
+    if (!table(r)) { alertBox(`${r + 1}라운드 정답 단어를 먼저 정해 주세요.`); return; }
     await fs.updateDoc(roomRef, { phase: "round", round: r, startedAt: fs.serverTimestamp(), duration: DURATION_MS, hints: [] });
   }
   async function extend() {
@@ -188,7 +188,7 @@ export function mount(el, { db, fs }) {
   async function reveal() {
     if (room?.phase !== "round") return;
     const t = table(room.round);
-    if (!t) { alertBox("비밀 단어가 없어 채점할 수 없어요. 아래에서 다시 넣어 주세요."); return; }
+    if (!t) { alertBox("정답 단어가 없어 채점할 수 없어요. 아래에서 다시 넣어 주세요."); return; }
     // 마감 직전에 낸 추측이 아직 구독으로 안 들어왔을 수 있어 서버에서 한 번 더 읽고 채점
     try {
       const snap = await fs.getDocs(fs.query(col("guesses"), fs.where("round", "==", room.round)));
@@ -270,8 +270,6 @@ export function mount(el, { db, fs }) {
     const open = soloOpen();
     return `<div class="card sh-solo">
       <div class="sh-solo-h"><b>자율 참여 현황</b> <span class="muted">${open ? "열림" : `${new Date(SOLO_OPEN_AT).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" })}에 열림`} · 참여 ${solo.length}명 · 정답 <b style="color:var(--pine)">${ok.length}</b>명</span></div>
-      <div class="sh-board">${ok.slice(0, 10).map((p, i) => `<div><span class="r">${i + 1}</span><span class="n">${esc(p.nick)}</span><span class="d"></span><span class="s"></span></div>`).join("")
-        || `<span class="muted">아직 맞힌 사람이 없어요</span>`}</div>
       ${no.length ? `<div class="muted" style="font-size:.9rem;margin-top:6px">도전 중 ${no.length}명</div>` : ""}
     </div>`;
   }
@@ -279,7 +277,7 @@ export function mount(el, { db, fs }) {
   // ── 그리기 ──
   const resetBtn = () => `<button class="btn warn" data-act="reset">${resetArmed ? "한 번 더 누르면 점수를 모두 지웁니다" : "게임 초기화"}</button>`;
 
-  // 비밀 단어 정하기. 프로젝터에 비치므로 기본은 가림.
+  // 정답 단어 정하기. 프로젝터에 비치므로 기본은 가림.
   function secretPanel(onlyRound) {
     const idx = onlyRound == null ? [...Array(ROUNDS).keys()] : [onlyRound];
     const rows = idx.map(r => {
@@ -287,7 +285,7 @@ export function mount(el, { db, fs }) {
       const ok = eng ? (w ? eng.has(w) : null) : null;
       return `<div class="sh-secret-row">
         <label for="ans${r}">${r + 1}라운드</label>
-        <input class="field ${showSecret ? "" : "masked"}" id="ans${r}" data-ans="${r}" value="${esc(w)}" maxlength="12" autocomplete="off" spellcheck="false" placeholder="비밀 단어">
+        <input class="field ${showSecret ? "" : "masked"}" id="ans${r}" data-ans="${r}" value="${esc(w)}" maxlength="12" autocomplete="off" spellcheck="false" placeholder="정답 단어">
         <span class="st ${ok ? "ok" : ok === false ? "no" : ""}">${ok ? "✓ 목록에 있음" : ok === false ? "목록에 없는 단어" : eng ? "" : "단어 목록 불러오는 중"}</span>
         <button class="btn" data-preview="${r}" ${ok ? "" : "disabled"}>가까운 단어 보기</button>
       </div>`;
@@ -299,14 +297,14 @@ export function mount(el, { db, fs }) {
         <ol>${t.top(20).map(x => `<li><b>${esc(x.w)}</b> <span class="mono muted">${fmtSim(x.s)}</span></li>`).join("")}</ol></div>`;
     }
     return `<details class="sh-secret" ${onlyRound != null || [...Array(ROUNDS).keys()].some(r => !answers[r]) ? "open" : ""}>
-      <summary>비밀 단어 정하기 <span class="muted">(프로젝터에 비치지 않게 주의)</span></summary>
+      <summary>정답 단어 정하기 <span class="muted">(프로젝터에 비치지 않게 주의)</span></summary>
       <div class="sh-secret-tools">
         <button class="btn" data-act="toggleSecret">${showSecret ? "🙈 가리기" : "👀 보이기"}</button>
         <button class="btn" data-act="party">🍝 송년회 정답으로 채우기</button>
         <button class="btn" data-act="suggest">추천 단어로 채우기</button>
       </div>
       ${rows}${prev}
-      <p class="muted" style="margin:0;font-size:.9rem">비밀 단어는 이 브라우저에만 저장되고, 정답 공개 전까지 참가자에게 전송되지 않습니다. 운영 노트북을 바꾸면 다시 넣어야 해요.</p>
+      <p class="muted" style="margin:0;font-size:.9rem">정답 단어는 이 브라우저에만 저장되고, 정답 공개 전까지 참가자에게 전송되지 않습니다. 운영 노트북을 바꾸면 다시 넣어야 해요.</p>
     </details>`;
   }
 
@@ -320,7 +318,7 @@ export function mount(el, { db, fs }) {
   let deferred = false;
   function render() {
     if (!room) return;
-    // 비밀 단어를 입력하는 중에는 다시 그리지 않음 (입력이 지워지지 않게). 칸을 벗어나면 그림.
+    // 정답 단어를 입력하는 중에는 다시 그리지 않음 (입력이 지워지지 않게). 칸을 벗어나면 그림.
     const ae = document.activeElement;
     if (ae && el.contains(ae) && ae.dataset.ans != null) { deferred = true; return; }
     deferred = false;
@@ -341,9 +339,9 @@ export function mount(el, { db, fs }) {
         <div class="emoji" style="font-size:clamp(2.4rem,7vw,4.5rem)" aria-hidden="true">🌡️🔤🕵️</div>
         <h1 class="sh-title">H2<span>맨틀</span></h1>
         <ul class="rules sh-mean">
-          <li>비밀 단어가 하나 있어요</li>
-          <li>아무 단어나 휴대폰에 넣으면 비밀 단어와 얼마나 가까운지 <b>유사도</b>와 <b>순위</b>가 나옵니다</li>
-          <li>유사도가 높은 단어를 따라가 비밀 단어를 맞히세요</li>
+          <li>정답 단어가 하나 있어요</li>
+          <li>아무 단어나 휴대폰에 넣으면 정답 단어와 얼마나 가까운지 <b>유사도</b>와 <b>순위</b>가 나옵니다</li>
+          <li>유사도가 높은 단어를 따라가 정답 단어를 맞히세요</li>
           <li>행사 당일 오전 9시부터 각자 휴대폰으로 <b>자율 참여</b>. <b>적은 횟수</b>로 맞힐수록 높은 순위</li>
         </ul>
         ${soloPanel()}
@@ -377,7 +375,7 @@ export function mount(el, { db, fs }) {
       const near = ms_.filter(m => !m.solved && m.best != null).sort((a, b) => a.best - b.best).slice(0, 5);
       const lastRound = room.round >= ROUNDS - 1;
       $("shStage").innerHTML = `
-        <div class="muted">${room.round + 1}라운드 비밀 단어</div>
+        <div class="muted">${room.round + 1}라운드 정답 단어</div>
         <h2 class="sh-answer">${esc(rec.answer)}</h2>
         <div class="sh-top10">${rec.top.map(x => `<span><small>${x.r}</small>${esc(x.w)}</span>`).join("")}</div>
         <div class="sh-split">

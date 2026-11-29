@@ -123,7 +123,7 @@ export function mount(el, { db, fs, player }) {
       <div class="so-clock" id="soClock" aria-live="off"></div>
       <ul class="rules">
         <li>진행자 없이 각자 편할 때 풀면 돼요</li>
-        <li>비밀 단어 하나를 맞히는 게임이에요. 아무 단어나 넣으면 얼마나 가까운지 <b>유사도</b>와 <b>순위</b>가 나와요</li>
+        <li>정답 단어 하나를 맞히는 게임이에요. 아무 단어나 넣으면 얼마나 가까운지 <b>유사도</b>와 <b>순위</b>가 나와요</li>
         <li><b>적은 횟수</b>로 맞힐수록 높은 순위예요. 시간 제한은 없어요</li>
         <li>틀린 횟수가 ${SOLO_HINTS.map(h => h.after).join(", ")}번이 되면 ${SOLO_HINTS.map(h => h.rank).join(", ")}위 단어를 힌트로 보여 줘요</li>
         <li>개인전이에요. 정답은 <b>비밀</b>로! 알려 주면 내 수상 기회가 줄어요 🤫</li>
@@ -137,7 +137,7 @@ export function mount(el, { db, fs, player }) {
     const ready = tbl && loaded;
     root.innerHTML = `
       <div class="sp-meta"><span class="pill">H2맨틀 · 자율 참여</span><button class="so-dday" id="soDday" type="button" aria-label="송년회 카운트다운 보기"></button></div>
-      <ul class="rules so-rules"><li>비밀 단어를 맞혀 보세요. <b>적은 횟수</b>로 맞힐수록 높은 순위</li><li>유사도가 높은 단어를 따라가세요 (1위 단어가 90점쯤)</li><li>정답은 비밀로! 🤫</li></ul>
+      <ul class="rules so-rules"><li>정답 단어를 맞혀 보세요. <b>적은 횟수</b>로 맞힐수록 높은 순위</li><li>유사도가 높은 단어를 따라가세요 (1위 단어가 90점쯤)</li><li>정답은 비밀로! 🤫</li></ul>
       <div class="sp-hints" id="soHints"></div>
       <form id="spForm" autocomplete="off">
         <input class="field" id="spText" maxlength="12" placeholder="${ready ? "단어를 넣어 보세요" : tblErr ? "점수표를 못 받았어요. 새로고침해 주세요" : "불러오는 중…"}" enterkeyhint="send" autocapitalize="off" spellcheck="false" ${ready ? "" : "disabled"}>
