@@ -3,7 +3,15 @@
 // 내 기록은 rooms/similar/solo/{pid} 에 남겨 다른 휴대폰에서 이어 하거나 운영 화면이 순위를 볼 수 있게 합니다.
 // 정답을 맞히면 감사 메시지 → '다음'을 누르면 송년회 카운트다운.
 import { ROOM, RANK_CUTOFF, MIN_GAP_MS, SOLO_OPEN_AT, PARTY_AT, PARTY_TITLE, THANKS, PARTY_INFO, SOLO_HINTS, hintFlash,
-  loadStyle, loadWords, esc, norm, resolve, fmtSim, fmtRank, bar, calibrate, now, soloOpen } from "./common.js";
+  loadStyle, loadWords, esc, norm, resolve, fmtSim, fmtRank, bar, calibrate, now, soloOpen, TOP_SIM_MIN } from "./common.js";
+import * as PRACTICE from "../../shared/tutorial/similar-practice.js";
+import { similarPractice } from "../../shared/tutorial/content.js";
+
+// 설명(프리게임): 참가자가 휴대폰에서 직접 넘기며 규칙을 익힘 (AG 요청 2026-11-29). 처음 한 번 자동으로 뜨고, '설명' 버튼으로 다시 봄.
+const introKey = pid => `h2m-intro:${pid}`;
+const introSeen = pid => { try { return localStorage.getItem(introKey(pid)) === "1"; } catch { return false; } };
+const markIntro = pid => { try { localStorage.setItem(introKey(pid), "1"); } catch {} };
+const INTRO_EXAMPLE = ["바캉스", "산타", "성탄절"];
 
 // ── 점수표 ──
 let tableP = null;
@@ -57,7 +65,9 @@ export function mount(el, { db, fs, player }) {
   loadStyle();
   const meRef = fs.doc(db, ...ROOM, "solo", player.id);
   let tbl = null, tblErr = null, me = null, loaded = false;
-  let view = null;        // null(알아서) | "play" | "thanks" | "landing"
+  let view = null;        // null(알아서) | "play" | "thanks" | "landing" | "intro"
+  let page = 0, pTries = [], pMsg = "", pShow = false;   // 설명 쪽 번호, 연습 기록
+  const prac = similarPractice(PRACTICE, TOP_SIM_MIN, norm, resolve);
   let lastWord = null, msg = "", lastSent = 0, drawn = null, drawnKey = null;
   let fx = null, tick = null;
   const unsubs = [];
@@ -95,6 +105,9 @@ export function mount(el, { db, fs, player }) {
 
   const solved = () => me?.solvedAt != null;
   function state() {
+    if (view === "intro") return "intro";
+    // 아직 한 번도 안 넣은 사람은 처음에 설명부터
+    if (view == null && loaded && !introSeen(player.id) && !(me?.list || []).length) return "intro";
     if (!soloOpen()) return "pre";
     if (view) return view;
     return solved() ? "landing" : "play";
@@ -102,15 +115,101 @@ export function mount(el, { db, fs, player }) {
 
   function render() {
     const st = state();
-    const key = st === "play" ? `play:${!!tbl}:${loaded}:${!!tblErr}` : st;
+    const key = st === "play" ? `play:${!!tbl}:${loaded}:${!!tblErr}` : st === "intro" ? `intro:${page}` : st;
     if (key === drawnKey && st === "play") { renderList(); return; }
     if (key === drawnKey && st !== "pre") return;
     if (drawn === "thanks" || drawn === "landing") stopFx();
     drawn = st; drawnKey = key;
+    if (st === "intro") return renderIntro();
     if (st === "pre") return renderPre();
     if (st === "play") return renderPlay();
     if (st === "thanks") return renderThanks();
     return renderLanding();
+  }
+
+  // ── 설명 (참가자가 직접 넘김) ──
+  function openIntro() { view = "intro"; page = 0; render(); }
+  function closeIntro() { markIntro(player.id); view = null; page = 0; render(); }
+  const openAt = kst(SOLO_OPEN_AT);
+  const exRow = (w, x) => `<div class="sp-row ${x?.r === 0 ? "hit" : ""}"><span class="i"></span><span class="w">${esc(w)}</span><span class="s mono">${fmtSim(x?.s)}</span>
+    <span class="r">${bar(x?.r ?? null, `intro:${w}`)}<small class="mono">${fmtRank(x?.r ?? null)}</small></span></div>`;
+  const exHead = `<div class="sp-head"><span></span><span>단어</span><span class="s">유사도</span><span class="r">순위</span></div>`;
+  const PAGES = [
+    { t: "H2맨틀이 뭐예요?", e: "🌡️🔤🕵️", h: () => `<ul class="rules">
+        <li>숨겨진 <b>정답 단어 하나</b>를 추리하는 게임이에요</li>
+        <li>아무 단어나 넣으면 정답 단어와 <b>얼마나 가까운지</b> 알려 줘요</li>
+        <li>라운드 없이 <b>단판</b>, 시간 제한 없음. ${openAt.M}월 ${openAt.D}일 ${ampm(openAt)}부터 편할 때 풀어요</li></ul>` },
+    { t: "이렇게 나와요", e: "📊", h: () => `<p class="muted" style="margin:0">정답이 <b>?</b>일 때 예시</p>
+        <div class="so-ex">${exHead}${INTRO_EXAMPLE.map(w => exRow(w, prac.lookup(w))).join("")}</div>
+        <ul class="rules"><li><b>유사도</b>: 뜻이 가까울수록 높아요. 1위 단어가 90점쯤, 정답은 100</li>
+        <li><b>순위</b>: 정답과 가장 가까운 단어가 1위. ${RANK_CUTOFF}위 밖이면 아직 멀어요</li></ul>` },
+    { t: "직접 해 봐요 (연습)", e: "✍️", practice: true, h: () => {
+        const rows = [...pTries].sort((a, b) => (a.r === 0 ? -1 : b.r === 0 ? 1 : (b.s ?? -1) - (a.s ?? -1)));
+        const hit = pTries.some(x => x.r === 0);
+        return `<p class="muted" style="margin:0">점수에 들어가지 않는 연습이에요. 겨울에 어울리는 단어부터 넣어 보세요.</p>
+        <form id="soPForm" class="so-pform" autocomplete="off"><input class="field" id="soPText" maxlength="12" placeholder="연습 단어" enterkeyhint="send" autocapitalize="off" spellcheck="false" ${hit ? "disabled" : ""}>
+        <button class="btn primary" type="submit" ${hit ? "disabled" : ""}>추측</button></form>
+        <div class="sp-msg" role="status">${esc(pMsg)}</div>
+        ${rows.length ? `<div class="so-ex">${exHead}${rows.map(x => exRow(x.w, x)).join("")}</div>` : ""}
+        ${hit ? `<p class="sp-big ok" style="font-size:1.4rem">🎉 ${pTries.length}번 만에 정답!</p>`
+          : pShow ? `<p style="margin:0">연습 정답은 <b style="color:var(--gold)">${esc(prac.word)}</b> 였어요</p>`
+          : pTries.length >= 3 ? `<button class="btn" id="soPShow" type="button">연습 정답 보기</button>` : ""}`; } },
+    { t: "막히면 힌트", e: "💡", h: () => `<ul class="rules">
+        <li>틀린 횟수가 ${SOLO_HINTS.map(h => `<b>${h.after}번</b>`).join(", ")}이 되면</li>
+        <li>정답과 ${SOLO_HINTS.map(h => `<b>${h.rank}위</b>`).join(", ")} 단어를 차례로 보여 줘요</li>
+        <li>목록에 없는 단어나 이미 넣은 단어는 횟수에 안 들어가요</li></ul>` },
+    { t: "정답은 비밀로!", e: "🤫", h: () => `<ul class="rules">
+        <li><b>개인전</b>이에요. 정답이나 가까운 단어를 알려 주면 <b>내 수상 기회가 줄어요</b></li>
+        <li>맞힌 뒤에도 비밀을 지켜 주세요</li></ul>` },
+    { t: "우승은?", e: "🏆", h: () => `<ul class="rules">
+        <li><b>가장 적은 횟수</b>로 맞힌 사람이 우승</li>
+        <li>횟수가 같으면 첫 추측부터 맞힐 때까지 <b>더 빨리</b> 맞힌 사람</li>
+        <li>송년회가 시작되면 마감돼요</li></ul>` },
+  ];
+  function renderIntro() {
+    const n = PAGES.length, i = Math.min(page, n - 1), pg = PAGES[i], last = i === n - 1;
+    root.innerHTML = `<div class="so-intro">
+      <div class="so-dots" aria-label="${i + 1}/${n}쪽">${PAGES.map((_, k) => `<i class="${k === i ? "on" : k < i ? "done" : ""}"></i>`).join("")}</div>
+      <div class="so-page" id="soPage">
+        <div class="emoji so-pe" aria-hidden="true">${pg.e}</div>
+        <h2 class="so-pt">${esc(pg.t)}</h2>
+        ${pg.h()}
+      </div>
+      <div class="so-nav">
+        <button class="btn" id="soPrev" type="button" ${i === 0 ? "disabled" : ""}>‹ 이전</button>
+        <span class="muted mono">${i + 1} / ${n}</span>
+        <button class="btn primary" id="soNextP" type="button">${last ? (soloOpen() ? "시작하기 ›" : "확인 ›") : "다음 ›"}</button>
+      </div>
+      ${last ? "" : `<button class="so-skip" id="soSkip" type="button">설명 건너뛰기</button>`}
+    </div>`;
+    const go = d => { const k = page + d; if (k < 0) return; if (k >= n) return closeIntro(); page = k; render(); };
+    root.querySelector("#soPrev").onclick = () => go(-1);
+    root.querySelector("#soNextP").onclick = () => go(1);
+    root.querySelector("#soSkip")?.addEventListener("click", closeIntro);
+    // 옆으로 밀어서 넘기기
+    const box = root.querySelector("#soPage");
+    let sx = null, sy = null;
+    box.addEventListener("touchstart", e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+    box.addEventListener("touchend", e => {
+      if (sx == null) return;
+      const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; sx = null;
+      if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5 && !(e.target.closest && e.target.closest("input"))) go(dx < 0 ? 1 : -1);
+    });
+    const f = root.querySelector("#soPForm");
+    if (f) {
+      const inp = root.querySelector("#soPText");
+      f.onsubmit = ev => {
+        ev.preventDefault();
+        const typed = norm(inp.value); if (!typed) return;
+        const x = prac.lookup(typed);
+        if (!x) { pMsg = "다른 단어를 넣어 보세요"; }
+        else if (pTries.some(y => y.w === x.w)) pMsg = `"${x.w}"는 이미 넣었어요`;
+        else { pTries.push(x); pMsg = x.r == null ? `"${x.w}"는 ${RANK_CUTOFF}위 밖이에요. 멀어요!` : ""; }
+        drawnKey = null; render();
+        root.querySelector("#soPText")?.focus();
+      };
+      root.querySelector("#soPShow")?.addEventListener("click", () => { pShow = true; drawnKey = null; render(); });
+    }
   }
 
   // ── 열리기 전 ──
@@ -128,7 +227,9 @@ export function mount(el, { db, fs, player }) {
         <li>틀린 횟수가 ${SOLO_HINTS.map(h => h.after).join(", ")}번이 되면 ${SOLO_HINTS.map(h => h.rank).join(", ")}위 단어를 힌트로 보여 줘요</li>
         <li>개인전이에요. 정답은 <b>비밀</b>로! 알려 주면 내 수상 기회가 줄어요 🤫</li>
         <li>진행자가 다른 게임을 시작하면 화면이 자동으로 바뀝니다</li>
-      </ul></div>`;
+      </ul>
+      <button class="btn" id="soIntro" type="button">📖 설명 다시 보기 · 연습</button></div>`;
+    root.querySelector("#soIntro").onclick = openIntro;
     updateClock();
   }
 
@@ -136,7 +237,7 @@ export function mount(el, { db, fs, player }) {
   function renderPlay() {
     const ready = tbl && loaded;
     root.innerHTML = `
-      <div class="sp-meta"><span class="pill">H2맨틀 · 자율 참여</span><button class="so-dday" id="soDday" type="button" aria-label="송년회 카운트다운 보기"></button></div>
+      <div class="sp-meta"><span class="pill">H2맨틀 · 자율 참여</span><button class="so-dday" id="soIntro" type="button">📖 설명</button><button class="so-dday" id="soDday" type="button" aria-label="송년회 카운트다운 보기"></button></div>
       <ul class="rules so-rules"><li>정답 단어를 맞혀 보세요. <b>적은 횟수</b>로 맞힐수록 높은 순위</li><li>유사도가 높은 단어를 따라가세요 (1위 단어가 90점쯤)</li><li>정답은 비밀로! 🤫</li></ul>
       <div class="sp-hints" id="soHints"></div>
       <form id="spForm" autocomplete="off">
@@ -150,6 +251,7 @@ export function mount(el, { db, fs, player }) {
       <div class="sp-list" id="spList"></div>`;
     root.querySelector("#spForm").onsubmit = submit;
     root.querySelector("#soDday").onclick = () => { view = "landing"; render(); };
+    root.querySelector("#soIntro").onclick = openIntro;
     renderList(); updateClock();
   }
 

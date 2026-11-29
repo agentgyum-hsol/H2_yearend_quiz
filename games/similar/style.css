@@ -281,3 +281,22 @@
 
 .so-thanks .so-line.key { margin: 10px 0 4px; } .so-thanks .so-key-w { line-height: 1.12; }
 .sp-hints .so-next-hint { color: var(--muted); opacity: 1; align-self: center; font-size: .85rem; }
+
+/* 자율 참여 설명 (참가자가 직접 넘김) */
+.so-intro { flex: 1; display: flex; flex-direction: column; gap: 14px; min-height: 0; }
+.so-dots { display: flex; gap: 6px; justify-content: center; }
+.so-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
+.so-dots i.done { background: color-mix(in srgb, var(--gold) 50%, var(--line)); }
+.so-dots i.on { background: var(--gold); width: 22px; border-radius: 4px; }
+.so-page { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; overflow: auto; touch-action: pan-y; animation: so-page-in .3s ease both; }
+.so-page .rules { text-align: left; margin: 0; }
+.so-pe { font-size: 2.8rem; }
+.so-pt { margin: 0; font-family: var(--display); font-weight: 400; font-size: 1.7rem; }
+.so-ex { width: 100%; text-align: left; }
+.so-pform { display: flex; gap: 8px; width: 100%; }
+.so-pform .field { flex: 1; min-width: 0; }
+.so-nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.so-nav .btn { min-width: 96px; }
+.so-skip { align-self: center; background: none; border: 0; color: var(--muted); font: inherit; font-size: .85rem; text-decoration: underline; min-height: 1.4em; }
+@keyframes so-page-in { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .so-page { animation: none; } }

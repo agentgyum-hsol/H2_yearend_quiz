@@ -62,7 +62,7 @@
 
 <script type="module">
 import { connect } from "../shared/db.js";
-import { EVENT_ID } from "../shared/games.js";
+import { EVENT_ID, SOLO_CLOSES_AT_PARTY } from "../shared/games.js";
 import { EVENT_NAME } from "../config.js";
 import { watchTutorial } from "../shared/tutorial/tutorial.js";
 
@@ -85,6 +85,7 @@ const show = id => ["loading", "join", "wait", "game"].forEach(s => $(s).hidden 
 
 let player = null;           // {id: 참가자 id, nick}. 참가자 id 는 기기와 상관없이 고정, uid 는 지금 이 브라우저의 로그인
 let currentGame = undefined; // rooms/current.gameId
+let partyStarted = false;    // rooms/current.partyStarted: 운영자가 '송년회 시작하기'를 누름
 let unmount = null, mountedId = null, tries = 0;
 
 // 내 참가자 문서: uid 가 지금 내 로그인인 문서. 다른 기기에서 이어받으면 여기서 빠져 닉네임 화면으로.
@@ -104,6 +105,7 @@ fs.onSnapshot(fs.query(fs.collection(db, "players"), fs.where("uid", "==", uid))
 
 fs.onSnapshot(fs.doc(db, "rooms", "current"), snap => {
   currentGame = snap.exists() ? snap.data().gameId || null : null;
+  partyStarted = snap.exists() && !!snap.data().partyStarted;
   route();
 });
 
@@ -193,6 +195,11 @@ $("joinForm").onsubmit = async e => {
 async function route() {
   if (!player) { unmountGame(); show("join"); setTimeout(() => $("nick").focus(), 50); return; }
   if (currentGame === undefined) return;
+  // 송년회가 시작됐고 진행자가 연 게임이 없으면 대기 화면 (H2맨틀 마감)
+  if (!currentGame && partyStarted && SOLO_CLOSES_AT_PARTY) {
+    unmountGame(); $("waitTitle").textContent = "송년회가 시작됐어요 🎉"; show("wait"); return;
+  }
+  $("waitTitle").textContent = `${player.nick}님, 입장 완료!`;
   // 진행자가 연 게임이 없으면 H2맨틀 자율 참여 화면 (행사 당일 09:00 전에는 열리는 시각 안내)
   const want = currentGame || "similar/solo";
   if (mountedId === want) { show("game"); return; }
