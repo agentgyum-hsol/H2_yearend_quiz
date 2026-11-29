@@ -94,6 +94,7 @@
   <div class="brand" id="brand"></div>
   <div class="right">
     <span class="pill" id="pcount">참가 0명</span>
+    <button class="btn primary" id="partyBtn" hidden>🎉 송년회 시작하기</button>
     <button class="btn" id="showWinners">🏆 우승자 발표</button>
     <button class="btn" id="tutorialBtn" hidden>📖 설명 다시 보기</button>
     <button class="btn" id="toLobby" hidden>← 게임 선택</button>
@@ -126,6 +127,7 @@
       <button class="btn warn" id="resetPlayers">참가자 명단 비우기</button>
       <button class="btn good" id="undoReset" hidden>되돌리기</button>
       <button class="btn danger" id="wipeBtn">전체 DB 초기화</button>
+      <button class="btn" id="partyUndo" hidden>송년회 시작 전으로 (리허설용)</button>
       <span class="muted note" id="resetNote"></span>
     </div>
   </div>
@@ -178,7 +180,7 @@
 <script src="../shared/vendor/qrcode.js"></script>
 <script type="module">
 import { connect } from "../shared/db.js";
-import { GAMES, EVENT_ID } from "../shared/games.js";
+import { GAMES, EVENT_ID, SOLO_CLOSES_AT_PARTY } from "../shared/games.js";
 import { watchWinners } from "../shared/winners.js";
 import { watchStandings, resolveWinners, TOP_N } from "../shared/standings.js";
 import { EVENT_NAME } from "../config.js";
@@ -409,12 +411,34 @@ $("resume").addEventListener("keydown", e => { if (e.key === "Escape") $("resume
 
 // 화면에 띄울 게임: 진행자가 연 게임(rooms/current)이 있으면 그 게임, 없으면 이 화면에서만 여는 보기(localView).
 // 운영 화면을 처음 열면 H2맨틀 자율 참여 현황이 바로 보입니다 (AG 요청 2026-11-29). 참가자 폰은 그대로 자율 참여 화면.
-let remoteId = undefined, localView = SOLO_ID;
+// '송년회 시작하기'를 누르기 전까지는 H2맨틀이 기본. 누르면 QR·게임 선택 로비로 (AG 요청 2026-11-29).
+let remoteId = undefined, localView = SOLO_ID, partyStarted = null;
 function openLocal(id) { localView = id; showGame(); }
 fs.onSnapshot(fs.doc(db, "rooms", "current"), snap => {
-  remoteId = snap.exists() ? snap.data().gameId || null : null;
+  const d = snap.exists() ? snap.data() : {};
+  remoteId = d.gameId || null;
+  const started = !!d.partyStarted;
+  if (partyStarted !== null && started !== partyStarted) localView = started ? null : SOLO_ID;
+  partyStarted = started;
+  $("partyBtn").hidden = started;
+  $("partyUndo").hidden = !started;
   showGame();
 });
+let partyArm = null;
+$("partyBtn").onclick = async () => {
+  if (!partyArm) {
+    $("partyBtn").textContent = SOLO_CLOSES_AT_PARTY ? "한 번 더 누르면 시작 (H2맨틀 마감)" : "한 번 더 누르면 시작";
+    partyArm = setTimeout(() => { partyArm = null; $("partyBtn").textContent = "🎉 송년회 시작하기"; }, 5000);
+    return;
+  }
+  clearTimeout(partyArm); partyArm = null; $("partyBtn").textContent = "🎉 송년회 시작하기";
+  try { await fs.setDoc(fs.doc(db, "rooms", "current"), { partyStarted: true, partyStartedAt: Date.now() }, { merge: true }); }
+  catch (e) { console.error(e); alert("시작하지 못했어요: " + (e?.message || e)); }
+};
+$("partyUndo").onclick = async () => {
+  try { await fs.setDoc(fs.doc(db, "rooms", "current"), { partyStarted: false }, { merge: true }); note("송년회 시작 전으로 되돌렸어요. 참가자 폰은 다시 H2맨틀이 열려요."); }
+  catch (e) { console.error(e); note("되돌리지 못했어요: " + (e?.message || e)); }
+};
 // 자율 참여 보기에서 '라운드로 진행 시작'을 누르면 참가자 폰도 그 라운드로 따라오도록 게임을 엶
 fs.onSnapshot(fs.doc(db, "rooms", SOLO_ID), snap => {
   const phase = snap.exists() ? snap.data().phase : null;

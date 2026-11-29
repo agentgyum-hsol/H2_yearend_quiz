@@ -11,3 +11,7 @@ export const EVENT_ID = "main";
 // 진행 순서: 운영 화면 게임 목록, 메인 순위, 우승자 발표가 모두 이 순서를 따릅니다.
 export const ORDER = ["similar", "emoji", "invest"];
 GAMES.sort((a, b) => (ORDER.indexOf(a.id) + 1 || 99) - (ORDER.indexOf(b.id) + 1 || 99));
+
+// 송년회 시작: 운영 화면의 '송년회 시작하기'를 누르기 전에는 H2맨틀(자율 참여)이 기본 화면입니다.
+// 누르면 rooms/current.partyStarted = true. 그 뒤 진행자가 연 게임이 없을 때 참가자 폰은 대기 화면이고 H2맨틀 참여는 마감됩니다.
+export const SOLO_CLOSES_AT_PARTY = true;
