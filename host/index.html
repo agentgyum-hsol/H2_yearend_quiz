@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko">
+<html lang="ko" class="locked">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -81,6 +81,11 @@
   .w-card .sub { font-size: .9rem; color: var(--muted); min-height: 1.4em; }
   @keyframes pop { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
   @media (prefers-reduced-motion: reduce) { .w-card.on .w { animation: none; } }
+  /* 운영 화면 비밀번호 */
+  html.locked body > :not(#gate) { visibility: hidden; }
+  #gate { position: fixed; inset: 0; z-index: 100; background: var(--night); display: flex; align-items: center; justify-content: center; padding: 16px; }
+  #gate form { width: min(380px, 100%); display: grid; gap: 12px; }
+  #gate h2 { margin: 0; font-family: var(--display); font-weight: 400; font-size: 1.8rem; }
   .w-ctl { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
 </style>
 </head>
@@ -179,11 +184,13 @@ import { watchStandings, resolveWinners, TOP_N } from "../shared/standings.js";
 import { EVENT_NAME } from "../config.js";
 import { resetGame, wipeAll } from "../shared/reset.js";
 import { mountTutorialHost } from "../shared/tutorial/tutorial.js";
+import { hostGate } from "../shared/gate.js";
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 $("brand").innerHTML = `${esc(EVENT_NAME)} <span>퀴즈</span> 운영`;
 
+await hostGate();
 const { db, fs, mock, uid } = await connect();
 const tutorial = mountTutorialHost({ db, fs });
 $("mockBanner").hidden = !mock;
@@ -197,6 +204,7 @@ try {
   $("qr").innerHTML = qr.createImgTag(8, 0);
 } catch { $("qr").hidden = true; }
 
+const SOLO_ID = "similar"; // H2맨틀 (자율 참여)
 // 게임 목록
 $("games").innerHTML = GAMES.map((g, i) => `
   <div class="g-row" data-id="${g.id}">
@@ -213,7 +221,8 @@ const resetArm = {};
 $("games").querySelectorAll(".g-row").forEach(row => {
   const id = row.dataset.id, g = GAMES.find(x => x.id === id);
   const rb = row.querySelector('[data-act="reset"]'), gnote = t => { row.querySelector(".note").textContent = t; };
-  row.querySelector('[data-act="open"]').onclick = () => enterGame(id);
+  // H2맨틀은 12/8 09시부터 자율 참여라, 여는 것만으로 기록을 지우거나 참가자 화면을 바꾸지 않음 (아래 openLocal)
+  row.querySelector('[data-act="open"]').onclick = () => id === SOLO_ID ? openLocal(id) : enterGame(id);
   rb.onclick = async () => {
     if (!resetArm[id]) {
       resetArm[id] = setTimeout(() => { resetArm[id] = null; rb.textContent = "초기화"; gnote(""); }, 5000);
@@ -248,7 +257,11 @@ $("wipeGo").onclick = async () => {
   } catch (e) { console.error(e); wipeNote("일부를 지우지 못했어요: " + (e?.message || e) + " 다시 눌러 주세요."); $("wipeGo").disabled = false; }
   finally { $("wipeCancel").disabled = false; }
 };
-$("toLobby").onclick = () => fs.setDoc(fs.doc(db, "rooms", "current"), { gameId: null }, { merge: true });
+$("toLobby").onclick = () => {
+  localView = null;
+  if (remoteId) fs.setDoc(fs.doc(db, "rooms", "current"), { gameId: null }, { merge: true });
+  else showGame();
+};
 
 // 참가자 목록
 let players = [];
@@ -394,14 +407,29 @@ async function enterGame(id, { fresh = false } = {}) {
 $("resumeCancel").onclick = () => { $("resume").hidden = true; };
 $("resume").addEventListener("keydown", e => { if (e.key === "Escape") $("resume").hidden = true; });
 
-fs.onSnapshot(fs.doc(db, "rooms", "current"), async snap => {
-  const id = snap.exists() ? snap.data().gameId : null;
+// 화면에 띄울 게임: 진행자가 연 게임(rooms/current)이 있으면 그 게임, 없으면 이 화면에서만 여는 보기(localView).
+// 운영 화면을 처음 열면 H2맨틀 자율 참여 현황이 바로 보입니다 (AG 요청 2026-11-29). 참가자 폰은 그대로 자율 참여 화면.
+let remoteId = undefined, localView = SOLO_ID;
+function openLocal(id) { localView = id; showGame(); }
+fs.onSnapshot(fs.doc(db, "rooms", "current"), snap => {
+  remoteId = snap.exists() ? snap.data().gameId || null : null;
+  showGame();
+});
+// 자율 참여 보기에서 '라운드로 진행 시작'을 누르면 참가자 폰도 그 라운드로 따라오도록 게임을 엶
+fs.onSnapshot(fs.doc(db, "rooms", SOLO_ID), snap => {
+  const phase = snap.exists() ? snap.data().phase : null;
+  if (!remoteId && localView === SOLO_ID && mountedId === SOLO_ID && phase && phase !== "lobby") openGame(SOLO_ID);
+});
+async function showGame() {
+  if (remoteId === undefined) return;
+  const id = remoteId || localView || null, local = !remoteId && !!id;
+  $("tutorialBtn").hidden = !id || local;
   if (id === mountedId) return;
   if (unmount) { try { unmount(); } catch (e) { console.error(e); } unmount = null; }
   mountedId = id;
   const el = $("game");
   el.innerHTML = "";
-  $("lobby").hidden = !!id; el.hidden = !id; $("toLobby").hidden = !id; $("showWinners").hidden = !!id; $("tutorialBtn").hidden = !id;
+  $("lobby").hidden = !!id; el.hidden = !id; $("toLobby").hidden = !id; $("showWinners").hidden = !!id;
   if (id) closeWinners();
   if (!id) return;
   try {
@@ -412,7 +440,7 @@ fs.onSnapshot(fs.doc(db, "rooms", "current"), async snap => {
     console.error(e);
     el.innerHTML = `<div class="card" style="margin:auto;text-align:center"><p class="display" style="font-size:2rem;margin:0">이 게임은 아직 준비 중이에요</p><p class="muted">${esc(e.message)}</p></div>`;
   }
-});
+}
 </script>
 </body>
 </html>
