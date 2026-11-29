@@ -1,4 +1,5 @@
 /* H2맨틀 화면 (운영자 .sh, 참가자 .sp). 공통 토큰은 shared/ui.css */
+@import url("https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@500;700;900&display=swap");
 .sh { flex: 1; display: flex; flex-direction: column; gap: 14px; min-height: 0; }
 .sh-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
 .sh-top .meta { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -180,3 +181,102 @@
 /* 연습 라운드 (게임 설명 마지막 단계) */
 .sh-practice { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 14px; font-size: 1rem; }
 .sp-practice { text-align: left; }
+
+/* ── 자율 참여 (solo.js) ── */
+.so-rules { margin: 0; font-size: .9rem; color: var(--muted); }
+.so-dday { font: inherit; font-size: .85rem; border: 1px solid var(--line); background: var(--night-2); color: var(--paper); border-radius: 999px; padding: 4px 12px; }
+.so-dday b { color: var(--gold); font-weight: 600; }
+.so-clock { font-family: var(--mono); font-size: 2.2rem; color: var(--gold); letter-spacing: .04em; }
+
+.so-fx { position: fixed; inset: 0; z-index: 40; overflow: hidden; display: flex; align-items: safe center; justify-content: center; text-align: center;
+  padding: max(24px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom)); }
+.so-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.so-inner { position: relative; display: flex; flex-direction: column; align-items: center; gap: 18px; max-width: 560px; width: 100%; }
+
+.so-thanks { background: radial-gradient(ellipse at 50% 42%, #3a2f1c 0%, #1b1a2c 45%, #0b0e1c 100%); animation: so-in .6s ease both; }
+@keyframes so-in { from { opacity: 0; } }
+.so-ring { position: absolute; left: 50%; top: 42%; width: 40px; height: 40px; margin: -20px; border-radius: 50%; border: 2px solid rgba(242,193,78,.8);
+  animation: so-ring 1.6s cubic-bezier(.15,.7,.3,1) .1s both; pointer-events: none; }
+.so-ring.r2 { animation-delay: .45s; border-color: rgba(255,241,193,.5); }
+@keyframes so-ring { from { transform: scale(.2); opacity: 1; } to { transform: scale(22); opacity: 0; } }
+.so-badge { font-size: 1rem; padding: 6px 16px; border-radius: 999px; background: rgba(242,193,78,.14); border: 1px solid rgba(242,193,78,.45); color: var(--gold);
+  animation: so-up .7s ease .3s both; }
+.so-badge b { color: var(--paper); }
+.so-msg { position: relative; margin: 0; font-family: var(--display); font-weight: 400; line-height: 1.35; display: flex; flex-direction: column; gap: 6px; }
+.so-line { display: block; font-size: clamp(1.5rem, 7vw, 2.4rem); color: #fff1c1; }
+.so-line.big { font-size: clamp(1.7rem, 8.2vw, 3.4rem); white-space: nowrap; color: var(--gold); text-shadow: 0 0 22px rgba(242,193,78,.6), 0 0 4px rgba(255,241,193,.8); }
+.so-line i { font-style: normal; display: inline-block; animation: so-char .8s cubic-bezier(.2,.8,.2,1) var(--d) both; }
+@keyframes so-char { from { opacity: 0; transform: translateY(.5em) scale(.7); filter: blur(8px); } to { opacity: 1; transform: none; filter: none; } }
+.so-shine { position: absolute; inset: -10% -20%; background: linear-gradient(100deg, transparent 35%, rgba(255,255,255,.55) 50%, transparent 65%);
+  mix-blend-mode: overlay; transform: translateX(-120%); animation: so-shine 1.6s ease-in-out var(--d) both; pointer-events: none; }
+@keyframes so-shine { to { transform: translateX(120%); } }
+.so-stat { margin: 0; color: var(--muted); animation: so-up .7s ease var(--d) both; }
+.so-next { min-width: 10em; animation: so-up .7s ease var(--d) both; }
+@keyframes so-up { from { opacity: 0; transform: translateY(14px); } }
+
+.so-landing { background: radial-gradient(ellipse at 50% 0%, #2b3566 0%, #141a2e 55%, #0b0e1c 100%); animation: so-in .8s ease both; overflow-y: auto; }
+.so-eyebrow { font-family: var(--mono); letter-spacing: .3em; font-size: .9rem; color: var(--muted); animation: so-up .8s ease .1s both; }
+.so-eyebrow b { color: var(--gold); font-weight: 600; }
+.so-title { margin: 0; font-family: var(--display); font-weight: 400; line-height: 1.05; display: flex; flex-direction: column; }
+.so-title .t1 { font-size: clamp(3rem, 15vw, 5rem); animation: so-up .8s ease .25s both; }
+.so-title .t2 { font-size: clamp(2.6rem, 13vw, 4.4rem); background: linear-gradient(90deg, #e0483c, #f2c14e, #fff1c1, #f2c14e, #e0483c); background-size: 300% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent; animation: so-up .8s ease .45s both, so-flow 5s linear 1.2s infinite; }
+@keyframes so-flow { to { background-position: 300% 0; } }
+.so-when { margin: 0; font-size: 1.1rem; animation: so-up .8s ease .6s both; }
+.so-cd { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; width: 100%; animation: so-up .8s ease .75s both; }
+.so-cell { background: rgba(255,255,255,.06); border: 1px solid rgba(242,193,78,.3); border-radius: 14px; padding: 12px 4px 8px; display: flex; flex-direction: column; gap: 2px;
+  backdrop-filter: blur(4px); }
+.so-cell b { font-size: clamp(1.7rem, 9vw, 2.6rem); line-height: 1; color: #fff1c1; }
+.so-cell small { color: var(--muted); font-size: .8rem; }
+.so-cell.tick b { animation: so-tick 1s ease infinite; }
+@keyframes so-tick { 0% { transform: scale(1.12); color: var(--gold); } 30% { transform: none; color: #fff1c1; } }
+.so-now { grid-column: 1 / -1; font-family: var(--display); font-size: 2.2rem; color: var(--gold); animation: so-tick 1.4s ease infinite; }
+.so-tag { margin: 0; color: var(--muted); animation: so-up .8s ease .9s both; }
+.so-foot { display: flex; flex-direction: column; gap: 10px; align-items: center; animation: so-up .8s ease 1.1s both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .so-fx *, .so-fx { animation-duration: .01s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; }
+  .so-ring { display: none; }
+}
+.sh-solo { width: min(820px, 100%); text-align: left; background: var(--night); }
+.sh-solo-h { display: flex; gap: 10px; flex-wrap: wrap; align-items: baseline; margin-bottom: 8px; }
+.sh-backup { width: min(820px, 100%); text-align: left; }
+.sh-backup > summary { cursor: pointer; color: var(--muted); }
+
+/* 정답 '노고' 강조: 다른 글자와 확실히 다르게 (AG 2026-11-29) */
+.so-line.key { display: flex; align-items: baseline; justify-content: center; gap: .05em; font-size: clamp(1.5rem, 7vw, 2.4rem); color: #fff1c1; }
+.so-key { position: relative; display: inline-block; margin: 0 .08em; animation: so-stamp .9s cubic-bezier(.2,1.6,.4,1) var(--d) both; }
+.so-key-w { position: relative; z-index: 1; display: inline-block; font-size: clamp(3.4rem, 19vw, 6rem); line-height: 1.05; letter-spacing: .02em;
+  background: linear-gradient(180deg, #fffbe8 0%, #ffe08a 35%, #f2c14e 60%, #c9851f 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 0 14px rgba(242,193,78,.75)) drop-shadow(0 0 40px rgba(224,72,60,.35)); }
+.so-key-w::after { content: ""; position: absolute; left: 4%; right: 4%; bottom: .02em; height: .07em; border-radius: 1em;
+  background: linear-gradient(90deg, transparent, #f2c14e, #fff1c1, #f2c14e, transparent); transform: scaleX(0);
+  animation: so-under .7s ease calc(var(--d) + .45s) both; }
+.so-key-glow { position: absolute; inset: -30% -25%; border-radius: 50%; background: radial-gradient(closest-side, rgba(242,193,78,.45), transparent);
+  animation: so-glow 2.4s ease-in-out calc(var(--d) + .3s) infinite both; }
+@keyframes so-stamp { 0% { opacity: 0; transform: scale(3) rotate(-6deg); filter: blur(10px); } 55% { opacity: 1; transform: scale(.92); filter: none; } 100% { transform: none; } }
+@keyframes so-under { to { transform: scaleX(1); } }
+@keyframes so-glow { 0%, 100% { opacity: .55; transform: scale(.95); } 50% { opacity: 1; transform: scale(1.08); } }
+.so-stat { display: flex; flex-direction: column; gap: 2px; align-items: center; }
+.so-rank { font-size: 1.15rem; color: var(--paper); }
+.so-rank b, .so-rankpill b { color: var(--gold); font-size: 1.15em; }
+.so-rank small, .so-rankpill small { color: var(--muted); }
+
+/* 카운트다운 화면 안내: 장소·드레스코드 */
+.so-info { margin: 0; width: 100%; display: grid; gap: 8px; animation: so-up .8s ease 1s both; }
+.so-info > div { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 14px; padding: 10px 14px; border-radius: 12px;
+  background: rgba(255,255,255,.05); border: 1px solid rgba(242,193,78,.22); text-align: left; }
+.so-info dt { color: var(--muted); font-size: .9rem; }
+.so-info dd { margin: 0; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 1.05rem; }
+.so-sw { display: inline-flex; gap: 4px; }
+.so-sw i { width: 16px; height: 16px; border-radius: 50%; border: 1px solid rgba(255,255,255,.35); }
+
+/* 감사 화면 '골드 스탬프' (AG 선택 2026-11-29): 작은 금색 머리말 → 굵은 흰 문장 → 아주 큰 금빛 '노고' */
+.so-thanks .so-msg { font-family: "Noto Sans KR", var(--body); font-weight: 900; gap: 2px; }
+.so-thanks .so-line.l0 { font-size: .95rem; font-weight: 700; letter-spacing: .35em; color: var(--gold); margin-bottom: 8px; }
+.so-thanks .so-line.l1 { font-size: clamp(1.6rem, 7.5vw, 2.4rem); color: #fff; }
+.so-thanks .so-line.key { font-size: clamp(1.6rem, 7.5vw, 2.4rem); color: #fff; font-weight: 900; }
+.so-thanks .so-key-w { font-family: var(--display); font-size: clamp(4.4rem, 26vw, 7.5rem); }
+.so-thanks .so-line.l3 { font-size: clamp(1.6rem, 7.5vw, 2.4rem); color: #fff; }
+
+.so-thanks .so-line.key { margin: 10px 0 4px; } .so-thanks .so-key-w { line-height: 1.12; }

@@ -24,7 +24,7 @@ function invRows(docs) {
 }
 function boardRows(rows) {
   return [...rows].sort((a, b) => (a.rank ?? 1e9) - (b.rank ?? 1e9))
-    .map((r, i) => ({ id: r.id, nick: r.nick, rank: r.rank ?? i + 1, label: `${r.score ?? 0}점` }));
+    .map((r, i) => ({ id: r.id, nick: r.nick, rank: r.rank ?? i + 1, label: r.solves && r.n ? `${r.n}번 만에 정답` : `${r.score ?? 0}점` }));
 }
 
 // cb({ [gameId]: { phase, finished, rows: [{id, nick, rank, label}] } }) 를 바뀔 때마다 부름. 반환: 구독 해제 함수
