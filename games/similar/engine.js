@@ -2,7 +2,7 @@
 // 정답을 정하면 모든 단어와의 코사인 유사도를 한 번 계산해 순위표를 만들어 둡니다.
 // 순위는 기본 명사(core) 안에서만 셉니다. 나머지 단어(동사·형용사·합성어 등)는 받아 주되,
 // 기본 명사 사이 어디쯤 들어가는지로 순위를 매깁니다. 그래서 힌트와 "가까운 단어"는 늘 자연스러운 명사입니다.
-import { loadWords, norm, resolve, RANK_CUTOFF, TOP_SIM_MIN } from "./common.js";
+import { loadWords, norm, resolve, RANK_CUTOFF, calibrate } from "./common.js";
 
 const DIM = 300;
 let engineP = null;
@@ -32,13 +32,21 @@ export function loadEngine() {
       const a = index.get(norm(answer));
       if (a == null) return null;
       if (cache.has(a)) return cache.get(a);
-      const ao = a * DIM;
-      const cosTo = (vec, vinv) => { let d = 0; for (let k = 0; k < DIM; k++) d += vec[k] * q[ao + k]; return d * vinv * inv[a]; };
+      // 정답 벡터. CONCEPT에 뜻이 가까운 단어를 정해 둔 정답은 그 단어들과의 평균 방향을 씀
+      // (floret 벡터는 글자 조각을 함께 봐서 "노고"에 망고·콩고가 붙는 식의 엉뚱한 이웃을 걸러 냄)
+      const av = new Float32Array(DIM);
+      for (const w of [words[a], ...(CONCEPT()[words[a]] || [])]) {
+        const j = index.get(w); if (j == null) continue;
+        for (let k = 0; k < DIM; k++) av[k] += q[j * DIM + k] * inv[j];
+      }
+      let an = 0; for (let k = 0; k < DIM; k++) an += av[k] * av[k];
+      an = an ? 1 / Math.sqrt(an) : 0;
+      const cosTo = (vec, vinv) => { let d = 0; for (let k = 0; k < DIM; k++) d += vec[k] * av[k]; return d * vinv * an; };
       const sim = new Float32Array(n);
       for (let i = 0; i < n; i++) {
         let d = 0; const o = i * DIM;
-        for (let k = 0; k < DIM; k++) d += q[o + k] * q[ao + k];
-        sim[i] = d * inv[i] * inv[a];
+        for (let k = 0; k < DIM; k++) d += q[o + k] * av[k];
+        sim[i] = d * inv[i] * an;
       }
       const order = [];
       for (let i = 0; i < core; i++) if (i !== a) order.push(i);
@@ -48,9 +56,8 @@ export function loadEngine() {
       order.forEach((i, k) => { rank[i] = k + 1; });
       // 기본 명사 밖 단어의 순위: 나보다 가까운 기본 명사 수 + 1
       const rankOf = s => { let lo = 0, hi = sorted.length; while (lo < hi) { const m = (lo + hi) >> 1; if (sorted[m] > s) lo = m + 1; else hi = m; } return lo + 1; };
-      // 1위 유사도가 TOP_SIM_MIN보다 낮으면 모두 같은 비율로 올림 (순서는 그대로, 최대 99.99)
-      const boost = sorted[0] > 0 && sorted[0] < TOP_SIM_MIN ? TOP_SIM_MIN / sorted[0] : 1;
-      const show = x => Math.min(9999, Math.round(x * boost * 10000)) / 100;
+      // 표시 점수: 1위 90점, 10위 80점이 되게 보정 (common.js calibrate, 순위는 그대로)
+      const show = calibrate(sorted);
       const out = (w, x, r) => ({ w, s: show(x), r: r <= RANK_CUTOFF ? r : null });
       const t = {
         answer: words[a],
@@ -67,6 +74,7 @@ export function loadEngine() {
           const s = cosTo(v, ss ? 1 / Math.sqrt(ss) : 0);
           return out(hit.w, s, rankOf(s));
         },
+        sims: sim,
         top(k) { return order.slice(0, k).map(i => ({ w: words[i], s: show(sim[i]), r: rank[i] })); },
         at(r) { const i = order[r - 1]; return i == null ? null : { w: words[i], s: show(sim[i]), r }; },
       };
@@ -83,5 +91,10 @@ export function loadEngine() {
 export const SUGGEST = ["파스타", "치즈", "셰프", "레스토랑", "선물", "회식", "연말", "커피", "월급", "케이크", "출근", "사랑", "달력", "치킨",
   "소주", "붕어빵", "비행기", "주식", "로또", "생일", "우산", "바다", "반도체", "겨울", "산타", "다이어트"];
 
-// 2026 송년회(오 리틀 이태리) 라운드 정답, AG 확정 2026-11-25. 소스를 훑어봐도 바로 보이지 않게 base64로만 감쌈.
-export const PARTY_ANSWERS = () => new TextDecoder().decode(Uint8Array.from(atob("7J207YOc66asLOyZgOyduCzshqHrhYTtmow="), c => c.charCodeAt(0))).split(",");
+// 2026 송년회 정답. AG 확정 2026-11-29 (1라운드, 이전 이태리·와인·송년회에서 바꿈). 소스를 훑어봐도 바로 보이지 않게 base64로만 감쌈.
+export const PARTY_ANSWERS = () => new TextDecoder().decode(Uint8Array.from(atob("64W46rOg"), c => c.charCodeAt(0))).split(",");
+
+// 정답별 "뜻이 가까운 단어". 유사도를 이 단어들과 정답의 평균 방향으로 계산해 글자만 닮은 이웃을 거름.
+const b64 = t => new TextDecoder().decode(Uint8Array.from(atob(t), c => c.charCodeAt(0)));
+let conceptCache = null;
+export const CONCEPT = () => conceptCache || (conceptCache = JSON.parse(b64("eyLrhbjqs6AiOiBbIuyImOqzoCIsICLqs6Dsg50iLCAi64W466ClIiwgIu2XjOyLoCIsICLqs7XroZwiLCAi65WAIiwgIuqwkOyCrCIsICLrs7TrnowiLCAi6rOg7LapIl19")));

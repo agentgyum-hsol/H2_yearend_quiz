@@ -17,7 +17,7 @@
 export const ROOM = ["rooms", "similar"];
 export const GAME_ID = "similar";
 export const TITLE = "H2맨틀";
-export const ROUNDS = 3;                 // [가정] 3라운드
+export const ROUNDS = 1;                 // AG 요청(2026-11-29): 1라운드
 export const DURATION_MS = 5 * 60_000;   // [가정] 라운드당 5분
 export const EXTEND_MS = 60_000;         // 1분 연장 버튼
 export const GRACE_MS = 2000;            // 마감 직후 도착한 추측 허용
@@ -27,7 +27,9 @@ export const HINT_RANKS = [100, 30, 10]; // 운영자가 차례로 공개할 수
 export const FEED_TOP = 30;              // 모두의 추측: 가까운 단어 몇 개까지 공개
 export const FEED_RECENT = 1;            // 방금 들어온 추측: 운영자 큰 화면에만 1개
 export const FEED_EVERY_MS = 2000;       // 모두의 추측 갱신 간격 (Firestore 읽기 한도 보호)
-export const TOP_SIM_MIN = 0.90;         // 가장 가까운 단어(1위)의 유사도가 이보다 낮으면 전체를 같은 비율로 올림 (순위는 그대로)
+export const TOP_SIM_MIN = 0.90;         // (연습 라운드용) 1위 유사도가 이보다 낮으면 전체를 같은 비율로 올림
+export const TOP1_SIM = 0.90;            // 본 게임 표시 보정: 1위 단어는 90점
+export const TOP10_SIM = 0.80;           //   10위 단어는 80점, 그 사이는 고르게 (AG 요청 2026-11-29: 10위 안은 90~80)
 export const HINT_FLASH_MS = 10_000;     // 새 힌트가 반짝이는 시간
 
 // [가정] 점수: 맞힌 순서대로 100, 98, 96 … 최소 50. 못 맞히면 가장 가까이 간 순위로 부분 점수.
@@ -39,6 +41,29 @@ export function nearPoints(best) {
   if (best <= 1000) return 10;
   return 0;
 }
+
+// 유사도 표시 보정. sorted = 정답을 뺀 기본 명사의 원래 유사도(내림차순).
+// 1위 → TOP1_SIM, 10위 → TOP10_SIM 사이는 직선으로 펴고, 10위 아래는 같은 비율로 줄임 (순위는 그대로). 돌려주는 값: 원래 유사도 → 표시 점수(x100)
+export function calibrate(sorted) {
+  const a = sorted[0], b = sorted[Math.min(9, sorted.length - 1)];
+  const f = !(b > 0) || !(a > b) ? (x => x)
+    : x => (x >= b ? TOP10_SIM + (TOP1_SIM - TOP10_SIM) * (x - b) / (a - b) : TOP10_SIM * x / b);
+  return x => Math.min(9999, Math.round(f(x) * 10000)) / 100;
+}
+
+// ── 자율 참여 (AG 요청 2026-11-29) ──
+// 행사 당일 09:00부터 진행자 없이 각자 휴대폰으로 풉니다. 정답은 휴대폰이 미리 계산된 점수표(data/solo.bin)로 바로 채점합니다.
+// 진행자가 다른 게임을 열면 그 게임이 우선이고, 게임을 닫으면 다시 자율 참여 화면으로 돌아옵니다.
+//   rooms/similar/solo/{pid}  {nick, list: [{w, s, r}], n, firstAt, solvedAt, solvedMs, best: {w, s, r}}  참가자 본인이 씀
+export const SOLO_OPEN_AT = "2026-12-08T09:00:00+09:00";   // 자율 참여 시작
+export const PARTY_AT = "2026-12-08T13:30:00+09:00";       // 송년회 시작 (카운트다운 목표)
+export const PARTY_TITLE = "2026 H2 CMP 송년회";
+export const THANKS = ["올 한해", "당신의 빛나는 노고에", "감사드립니다"];
+// 시험용: 주소에 ?solo=1 이면 시간과 상관없이 열림, ?at=2026-12-08T13:29:50 이면 그 시각인 것처럼 시계를 맞춤
+const qs = new URLSearchParams(typeof location === "object" ? location.search : "");
+const clockOffset = (() => { const t = Date.parse(qs.get("at") || ""); return isNaN(t) ? 0 : t - Date.now(); })();
+export const now = () => Date.now() + clockOffset;
+export const soloOpen = () => qs.has("solo") || now() >= Date.parse(SOLO_OPEN_AT);
 
 export function loadStyle() {
   const href = new URL("./style.css", import.meta.url).href;

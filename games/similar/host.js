@@ -1,6 +1,6 @@
 // H2맨틀 운영자 화면 (프로젝터용). 비밀 단어를 갖고 있고, 참가자 추측을 채점합니다.
 import { ROOM, GAME_ID, TITLE, ROUNDS, FEED_TOP, FEED_RECENT, FEED_EVERY_MS, DURATION_MS, EXTEND_MS, GRACE_MS, HINT_RANKS,
-  solvePoints, nearPoints, loadStyle, esc, norm, fmtSim, fmtRank, hintFlash, feedBoard, ranked } from "./common.js";
+  solvePoints, nearPoints, SOLO_OPEN_AT, soloOpen, loadStyle, esc, norm, fmtSim, fmtRank, hintFlash, feedBoard, ranked } from "./common.js";
 import { loadEngine, SUGGEST, PARTY_ANSWERS } from "./engine.js";
 import { ms } from "../../shared/db.js";
 import { GAMES } from "../../shared/games.js";
@@ -23,7 +23,7 @@ export function mount(el, { db, fs }) {
   const col = name => fs.collection(db, ...ROOM, name);
 
   let eng = null, engErr = null;
-  let room = null, players = [], guesses = [], rounds = {}, scores = [], winners = {};
+  let room = null, players = [], guesses = [], rounds = {}, scores = [], winners = {}, solo = [];
   let answers = loadAnswers();
   let live = new Map();          // pid → {nick, list, best, bestW, bestS, solvedMs, n}
   const written = new Map();     // feedback 문서별 마지막으로 쓴 내용
@@ -52,6 +52,7 @@ export function mount(el, { db, fs }) {
   unsubs.push(fs.onSnapshot(col("rounds"), s => { rounds = {}; s.docs.forEach(d => rounds[d.id] = d.data()); render(); }));
   unsubs.push(fs.onSnapshot(fs.doc(db, ...ROOM, "board", "current"), s => { scores = s.exists() ? s.data().rows || [] : []; render(); }));
   unsubs.push(watchWinners(db, fs, w => { winners = w; render(); }));
+  unsubs.push(fs.onSnapshot(col("solo"), s => { solo = s.docs.map(d => ({ id: d.id, ...d.data() })); render(); }));
 
   function watchGuesses(r) {
     if (gRound === r && gUnsub) return;
@@ -233,7 +234,7 @@ export function mount(el, { db, fs }) {
   async function resetGame() {
     if (!resetArmed) { resetArmed = true; render(); setTimeout(() => { resetArmed = false; render(); }, 5000); return; }
     resetArmed = false;
-    for (const name of ["guesses", "feedback", "feed", "rounds", "board"]) {
+    for (const name of ["guesses", "feedback", "feed", "rounds", "board", "solo"]) {
       const docs = (await fs.getDocs(col(name))).docs;
       for (let i = 0; i < docs.length; i += 450) {
         const b = fs.writeBatch(db); docs.slice(i, i + 450).forEach(d => b.delete(d.ref)); await b.commit();
@@ -244,6 +245,35 @@ export function mount(el, { db, fs }) {
     b.set(roomRef, LOBBY);
     b.delete(fs.doc(db, "winners", GAME_ID));
     await b.commit();
+  }
+
+  // ── 자율 참여 결과 (AG 결정 2026-11-29: 적은 추측 횟수 순, 같으면 첫 추측부터 맞히기까지 걸린 시간이 짧은 순) ──
+  function soloRanked() {
+    const ok = solo.filter(p => p.solvedAt != null).sort((a, b) => a.n - b.n || a.solvedMs - b.solvedMs || a.solvedAt - b.solvedAt);
+    const no = solo.filter(p => p.solvedAt == null).sort((a, b) => (a.best?.r ?? 1e9) - (b.best?.r ?? 1e9) || (b.best?.s ?? -99) - (a.best?.s ?? -99));
+    return { ok, no };
+  }
+  // 순위표(board/current)에 옮겨 적고 최종 발표로. 1등부터 1000, 999 … 점으로 순서를 그대로 담음
+  async function soloFinal() {
+    const { ok, no } = soloRanked();
+    const rows = [
+      ...ok.map((p, i) => ({ id: p.id, nick: p.nick, score: 1000 - i, solves: 1, timeMs: p.solvedMs, n: p.n })),
+      ...no.map(p => ({ id: p.id, nick: p.nick, score: nearPoints(p.best?.r ?? null), solves: 0, timeMs: null, n: p.n })),
+    ];
+    const b = fs.writeBatch(db);
+    b.set(fs.doc(db, ...ROOM, "board", "current"), { round: 0, solo: true, rows: ranked(rows) });
+    b.update(roomRef, { phase: "final", finalStep: 0 });
+    await b.commit();
+  }
+  function soloPanel() {
+    const { ok, no } = soloRanked();
+    const open = soloOpen();
+    return `<div class="card sh-solo">
+      <div class="sh-solo-h"><b>자율 참여 현황</b> <span class="muted">${open ? "열림" : `${new Date(SOLO_OPEN_AT).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" })}에 열림`} · 참여 ${solo.length}명 · 정답 <b style="color:var(--pine)">${ok.length}</b>명</span></div>
+      <div class="sh-board">${ok.slice(0, 10).map((p, i) => `<div><span class="r">${i + 1}</span><span class="n">${esc(p.nick)}</span><span class="d mono">${fmtTime(p.solvedMs)}</span><span class="s">${p.n}번</span></div>`).join("")
+        || `<span class="muted">아직 맞힌 사람이 없어요</span>`}</div>
+      ${no.length ? `<div class="muted" style="font-size:.9rem;margin-top:6px">도전 중 ${no.length}명 · 가장 가까이 간 순위 ${fmtRank(no[0].best?.r ?? null)}</div>` : ""}
+    </div>`;
   }
 
   // ── 그리기 ──
@@ -298,6 +328,7 @@ export function mount(el, { db, fs }) {
     $("shBar").style.width = `${(done / ROUNDS) * 100}%`;
     clearInterval(tick); tick = null;
     const keepOpen = el.querySelector(".sh-secret")?.open;
+    const keepOuter = el.querySelector("details.sh-backup")?.open;
 
     if (engErr) {
       $("shStage").innerHTML = `<p class="display" style="font-size:2rem;margin:0">단어 벡터를 불러오지 못했어요</p><p class="muted">${esc(engErr)} · 새로고침해 주세요.</p>`;
@@ -305,19 +336,20 @@ export function mount(el, { db, fs }) {
     }
 
     if (room.phase === "lobby") {
-      $("shMeta").innerHTML = `<span class="pill">${ROUNDS}라운드 · 라운드당 ${DURATION_MS / 60000}분</span><span class="pill">참가 ${players.length}명</span>`;
+      $("shMeta").innerHTML = `<span class="pill">자율 참여 · 적은 추측 횟수 순</span><span class="pill">참가 ${players.length}명</span>`;
       $("shStage").innerHTML = `
         <div class="emoji" style="font-size:clamp(2.4rem,7vw,4.5rem)" aria-hidden="true">🌡️🔤🕵️</div>
         <h1 class="sh-title">H2<span>맨틀</span></h1>
         <ul class="rules sh-mean">
           <li>비밀 단어가 하나 있어요</li>
           <li>아무 단어나 휴대폰에 넣으면 비밀 단어와 얼마나 가까운지 <b>유사도</b>와 <b>순위</b>가 나옵니다</li>
-          <li>유사도가 높은 단어를 따라가 비밀 단어를 맞히세요. 추측은 몇 번이든 괜찮아요</li>
-          <li>먼저 맞힐수록 높은 점수 (100점부터)</li>
-          <li>못 맞혀도 1000위 안에 가까이 가면 부분 점수</li>
+          <li>유사도가 높은 단어를 따라가 비밀 단어를 맞히세요</li>
+          <li>행사 당일 오전 9시부터 각자 휴대폰으로 <b>자율 참여</b>. <b>적은 횟수</b>로 맞힐수록 높은 순위</li>
         </ul>
-        ${secretPanel()}`;
-      $("shCtl").innerHTML = `<button class="btn primary" data-act="start" ${eng && table(0) ? "" : "disabled"}>1라운드 시작 <kbd>Enter</kbd></button>${resetBtn()}`;
+        ${soloPanel()}
+        <details class="sh-backup"><summary>진행자가 직접 라운드로 진행하기 <span class="muted">(예비)</span></summary>${secretPanel()}</details>`;
+      $("shCtl").innerHTML = `<button class="btn primary" data-act="soloFinal" ${solo.some(p => p.solvedAt != null) ? "" : "disabled"}>자율 참여 결과로 최종 발표</button>
+        <button class="btn" data-act="start" ${eng && table(0) ? "" : "disabled"}>라운드로 진행 시작</button>${resetBtn()}`;
     }
 
     else if (room.phase === "round") {
@@ -382,7 +414,7 @@ export function mount(el, { db, fs }) {
         return `<div class="sh-final-row ${shown ? "on" : ""} ${x.id === champId ? "first" : ""} ${shown && o ? "skip" : ""}">
           <span class="r">${x.rank}위</span>
           <span class="n">${shown ? `<span class="nn">${esc(x.nick)}</span>` : "?"}${shown && o ? ` <small>${esc(o)} 우승</small>` : ""}</span>
-          <span class="s">${shown ? x.score + "점" : ""}</span></div>`;
+          <span class="s">${shown ? (x.solves && x.n ? `${x.n}번` : x.score + "점") : ""}</span></div>`;
       }).join("");
       let winnerHtml = "";
       if (fin && confirmed) winnerHtml = `<div class="sh-champ"><span class="emoji" aria-hidden="true">👑</span><span class="nm">${esc(confirmed.nick)}</span><span class="sc">H2맨틀 우승자</span></div>`;
@@ -400,6 +432,7 @@ export function mount(el, { db, fs }) {
     }
 
     const det = el.querySelector(".sh-secret"); if (det && keepOpen) det.open = true;
+    if (keepOuter) { const o = el.querySelector("details.sh-backup"); if (o) o.open = true; }
     el.querySelectorAll("[data-act]").forEach(b => b.onclick = () => act(b.dataset.act));
     el.querySelectorAll("[data-preview]").forEach(b => b.onclick = () => { preview = +b.dataset.preview; showSecret = true; render(); });
     el.querySelectorAll("[data-ans]").forEach(i => {
@@ -443,6 +476,7 @@ export function mount(el, { db, fs }) {
     if (busy) return; busy = true;
     try {
       if (a === "start") await startRound(0);
+      else if (a === "soloFinal") await soloFinal();
       else if (a === "hint") await hint();
       else if (a === "party") { PARTY_ANSWERS().slice(0, ROUNDS).forEach((w, r) => { answers[r] = w; }); saveAnswers(answers); preview = null; process(); render(); }
       else if (a === "extend") await extend();
