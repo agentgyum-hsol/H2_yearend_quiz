@@ -280,3 +280,4 @@
 .so-thanks .so-line.l3 { font-size: clamp(1.6rem, 7.5vw, 2.4rem); color: #fff; }
 
 .so-thanks .so-line.key { margin: 10px 0 4px; } .so-thanks .so-key-w { line-height: 1.12; }
+.sp-hints .so-next-hint { color: var(--muted); opacity: 1; align-self: center; font-size: .85rem; }

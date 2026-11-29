@@ -53,8 +53,8 @@ export function mount(el, { db, fs, player }) {
         <div class="emoji" style="font-size:3rem" aria-hidden="true">🌡️🔤🕵️</div>
         <p class="sp-big">H2맨틀</p>
         <ul class="rules">
-          <li>비밀 단어를 맞히는 게임이에요</li>
-          <li>아무 단어나 넣으면 비밀 단어와 얼마나 가까운지 <b>유사도</b>와 <b>순위</b>가 나와요</li>
+          <li>정답 단어를 맞히는 게임이에요</li>
+          <li>아무 단어나 넣으면 정답 단어와 얼마나 가까운지 <b>유사도</b>와 <b>순위</b>가 나와요</li>
           <li>유사도가 높은 단어를 따라가세요</li>
           <li>추측 횟수는 무제한, 먼저 맞힐수록 점수가 높아요</li>
         </ul>
@@ -92,7 +92,7 @@ export function mount(el, { db, fs, player }) {
           : l?.solved ? `<p class="sp-big ok">${l.order}등으로 정답! +${l.pts}</p>`
           : l ? `<p class="sp-big no">아쉬워요 ${l.pts ? `+${l.pts}` : ""}</p><p class="muted" style="margin:0">가장 가까이 간 순위: ${fmtRank(l.best)}</p>`
           : `<p class="sp-big no">이번 라운드는 쉬었어요</p>`}
-        <p class="muted" style="margin:0">비밀 단어는 큰 화면을 봐 주세요</p>
+        <p class="muted" style="margin:0">정답 단어는 큰 화면을 봐 주세요</p>
         ${me ? `<div class="sp-stat"><div><b>${me.rank}<small>위</small></b><small>${board.rows.length}명 중</small></div><div><b>${me.score}</b><small>내 점수</small></div></div>` : ""}
       </div>`;
     }

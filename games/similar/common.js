@@ -58,6 +58,8 @@ export function calibrate(sorted) {
 export const SOLO_OPEN_AT = "2026-12-08T09:00:00+09:00";   // 자율 참여 시작
 export const PARTY_AT = "2026-12-08T13:30:00+09:00";       // 송년회 시작 (카운트다운 목표)
 export const PARTY_TITLE = "2026 H2 CMP 송년회";
+// 자율 참여 힌트: 틀린 횟수가 after번이 되면 rank위 단어를 보여 줌 (AG 2026-11-29)
+export const SOLO_HINTS = [{ after: 20, rank: 100 }, { after: 40, rank: 50 }, { after: 60, rank: 10 }];
 export const THANKS = ["올 한해", "당신의 빛나는", "[노고]에", "감사드립니다"];   // [ ] 안은 정답이라 따로 크게 강조
 export const PARTY_INFO = [                                                    // 카운트다운 화면 안내 (AG 2026-11-29)
   { icon: "📍", label: "장소", text: "오 리틀 이태리" },
