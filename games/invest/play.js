@@ -336,25 +336,26 @@ export function mount(el, ctx) {
   }
   function vNews() {
     const r = ROUNDS[room.round];
+    // 순서 (AG 2026-12-04): 현황 → 임삼성 투표 → 나만 아는 찌라시 → 투자 슬라이더 → (회색) 게임 방법
+    // 현황은 맨 위 팀 자산 카드(header)와 이 줄
     return `<div class="stack" style="gap:12px">
-      ${r.double ? '<div class="status" style="color:var(--accent)">더블 찬스! 이번 라운드는 등락 2배</div>' : ''}
-      <div class="howto"><div class="eyebrow">라운드 ${room.round + 1} / ${ROUNDS.length} · 뉴스는 <b style="color:var(--accent)">큰 화면</b>에서 📺</div>
-        <b class="howto-t">이번 라운드 이렇게 해요</b>
-        <ol>${howToSteps().map(t => `<li>${t}</li>`).join('')}</ol></div>
-      ${tipBox()}
-      <div class="boss-s stack" style="gap:8px"><div><b>임삼성 회장</b> <span class="boss-tag">${BOSS_TAG}</span><br>회장님 한마디는 <b>큰 화면</b>에서! 따를까요?</div>
+      <div class="eyebrow">라운드 ${room.round + 1} / ${ROUNDS.length} · 뉴스는 <b style="color:var(--accent)">큰 화면</b>에서 📺${r.double ? ' · <b style="color:var(--accent)">더블 찬스 ×2</b>' : ''}</div>
+      <div class="boss-s stack" style="gap:8px"><div><b>임삼성 회장</b> <span class="boss-tag">${BOSS_TAG}</span><br>회장님 한마디, 따를까요?</div>
         <div class="row" style="gap:8px;flex-wrap:nowrap">
           <button class="btn ${myVote === true ? 'primary' : 'ghost'}" style="flex:1" data-a="vote" data-v="1" ${room.runId ? '' : 'disabled'}>👍 따른다</button>
           <button class="btn ${myVote === false ? 'primary' : 'ghost'}" style="flex:1" data-a="vote" data-v="0" ${room.runId ? '' : 'disabled'}>🙅 안 따른다</button></div>
-        <span class="muted" style="font-size:.85rem">${myVote == null ? '큰 화면에 따르는 사람 비율이 떠요' : '투표 완료! 바꿀 수 있어요'}</span></div>
+        ${myVote == null ? '' : '<span class="muted" style="font-size:.85rem">투표 완료! 바꿀 수 있어요</span>'}</div>
+      ${tipBox()}
       ${controls()}
+      <div class="howto dim"><b class="howto-t">게임 방법</b>
+        <ol>${howToSteps().map(t => `<li>${t}</li>`).join('')}</ol></div>
     </div>`;
   }
   // 뉴스·토의 시간 폰 안내 (AG 2026-12-04: 뉴스는 큰 화면에만 띄워 화면에 집중하게 하고, 그 자리에 플레이 방법)
   const howToSteps = () => [
     '📺 <b>큰 화면</b>에서 이번 라운드 뉴스와 회장님 한마디를 봐요',
-    '🤫 아래 <b>내 찌라시</b>를 팀원과 모아 진짜를 가려내요',
-    isRep() ? '⭐ 대표인 나는 아래 슬라이더로 비율을 미리 정해 두면 <b>장이 열리자마자 자동 주문</b>' : `⭐ 정한 비율은 팀 대표 <b>${esc(rep()?.nick || '-')}</b> 님에게 알려 주세요. 주문은 대표 폰에서`,
+    '🤫 위 <b>내 찌라시</b>를 팀원과 모아 진짜를 가려내요',
+    isRep() ? '⭐ 대표인 나는 위 슬라이더로 비율을 미리 정해 두면 <b>장이 열리자마자 자동 주문</b>' : `⭐ 정한 비율은 팀 대표 <b>${esc(rep()?.nick || '-')}</b> 님에게 알려 주세요. 주문은 대표 폰에서`,
     '아무도 주문하지 않으면 지난 라운드 비율 그대로 가요',
   ];
   // 나만 아는 비밀 찌라시 (라운드마다 참가자별로 다름, 진짜·가짜 섞임)
