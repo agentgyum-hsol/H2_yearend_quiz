@@ -17,6 +17,31 @@ function loadAnswers() {
 }
 function saveAnswers(a) { try { localStorage.setItem(ANS_KEY, JSON.stringify(a)); } catch {} }
 
+// ── 자율 참여 결과 (AG 결정 2026-11-29: 적은 추측 횟수 순, 같으면 첫 추측부터 맞히기까지 걸린 시간이 짧은 순) ──
+function soloRanked(solo) {
+  const ok = solo.filter(p => p.solvedAt != null).sort((a, b) => a.n - b.n || a.solvedMs - b.solvedMs || a.solvedAt - b.solvedAt);
+  const no = solo.filter(p => p.solvedAt == null).sort((a, b) => (a.best?.r ?? 1e9) - (b.best?.r ?? 1e9) || (b.best?.s ?? -99) - (a.best?.s ?? -99));
+  return { ok, no };
+}
+// 순위표(board/current)에 옮겨 적고 최종 발표(우승자 공개)로. 1등부터 1000, 999 … 점으로 순서를 그대로 담음.
+// 운영 화면의 '송년회 시작하기'(H2맨틀 마감)에서도 부름 (AG 요청 2026-12-04)
+export async function finalizeSolo(db, fs, solo) {
+  if (!solo) solo = (await fs.getDocs(fs.collection(db, ...ROOM, "solo"))).docs.map(d => ({ id: d.id, ...d.data() }));
+  const { ok, no } = soloRanked(solo);
+  const rows = [
+    ...ok.map((p, i) => ({ id: p.id, nick: p.nick, score: 1000 - i, solves: 1, timeMs: p.solvedMs, n: p.n })),
+    ...no.map(p => ({ id: p.id, nick: p.nick, score: nearPoints(p.best?.r ?? null), solves: 0, timeMs: null, n: p.n })),
+  ];
+  const b = fs.writeBatch(db);
+  b.set(fs.doc(db, ...ROOM, "board", "current"), { round: 0, solo: true, rows: ranked(rows) });
+  b.set(fs.doc(db, ...ROOM), { phase: "final", finalStep: 0 }, { merge: true });
+  await b.commit();
+}
+// 송년회 시작 전으로 되돌리면 발표 화면도 자율 참여 현황으로 (기록은 그대로)
+export async function reopenSolo(db, fs) {
+  await fs.setDoc(fs.doc(db, ...ROOM), { phase: "lobby", finalStep: 0 }, { merge: true });
+}
+
 export function mount(el, { db, fs }) {
   loadStyle();
   const roomRef = fs.doc(db, ...ROOM);
@@ -247,30 +272,13 @@ export function mount(el, { db, fs }) {
     await b.commit();
   }
 
-  // ── 자율 참여 결과 (AG 결정 2026-11-29: 적은 추측 횟수 순, 같으면 첫 추측부터 맞히기까지 걸린 시간이 짧은 순) ──
-  function soloRanked() {
-    const ok = solo.filter(p => p.solvedAt != null).sort((a, b) => a.n - b.n || a.solvedMs - b.solvedMs || a.solvedAt - b.solvedAt);
-    const no = solo.filter(p => p.solvedAt == null).sort((a, b) => (a.best?.r ?? 1e9) - (b.best?.r ?? 1e9) || (b.best?.s ?? -99) - (a.best?.s ?? -99));
-    return { ok, no };
-  }
-  // 순위표(board/current)에 옮겨 적고 최종 발표로. 1등부터 1000, 999 … 점으로 순서를 그대로 담음
-  async function soloFinal() {
-    const { ok, no } = soloRanked();
-    const rows = [
-      ...ok.map((p, i) => ({ id: p.id, nick: p.nick, score: 1000 - i, solves: 1, timeMs: p.solvedMs, n: p.n })),
-      ...no.map(p => ({ id: p.id, nick: p.nick, score: nearPoints(p.best?.r ?? null), solves: 0, timeMs: null, n: p.n })),
-    ];
-    const b = fs.writeBatch(db);
-    b.set(fs.doc(db, ...ROOM, "board", "current"), { round: 0, solo: true, rows: ranked(rows) });
-    b.update(roomRef, { phase: "final", finalStep: 0 });
-    await b.commit();
-  }
+  const soloFinal = () => finalizeSolo(db, fs, solo);
+  // 자율 참여 중 운영 화면에는 참여 인원만 (AG 요청 2026-12-04). 우승자는 '송년회 시작하기'를 누르면 발표 화면으로
   function soloPanel() {
-    const { ok, no } = soloRanked();
     const open = soloOpen();
     return `<div class="card sh-solo">
-      <div class="sh-solo-h"><b>자율 참여 현황</b> <span class="muted">${open ? "열림" : `${new Date(SOLO_OPEN_AT).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" })}에 열림`} · 참여 ${solo.length}명 · 정답 <b style="color:var(--pine)">${ok.length}</b>명</span></div>
-      ${no.length ? `<div class="muted" style="font-size:.9rem;margin-top:6px">도전 중 ${no.length}명</div>` : ""}
+      <div class="sh-solo-h"><b>자율 참여 현황</b> <span class="muted">${open ? "열림" : `${new Date(SOLO_OPEN_AT).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" })}에 열림`}</span></div>
+      <div class="sh-solo-n"><b class="mono">${solo.length}</b><span class="muted">명 참여</span></div>
     </div>`;
   }
 

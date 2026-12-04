@@ -2,7 +2,7 @@
 // 채점은 이 화면이 미리 계산된 점수표(data/solo.bin, tools/3_solo.mjs)로 바로 하고,
 // 내 기록은 rooms/similar/solo/{pid} 에 남겨 다른 휴대폰에서 이어 하거나 운영 화면이 순위를 볼 수 있게 합니다.
 // 정답을 맞히면 감사 메시지 → '다음'을 누르면 송년회 카운트다운.
-// 송년회가 시작돼 마감되면(closed) 못 맞힌 사람에게도 정답과 감사 메시지를 보여 줌 (AG 2026-12-04).
+// 송년회가 시작돼 마감되면(closed) 정답 단어와 내 기록만 보여 줌. 감사 메시지는 맞혔을 때만 (AG 2026-12-04).
 import { ROOM, RANK_CUTOFF, MIN_GAP_MS, SOLO_OPEN_AT, PARTY_AT, PARTY_TITLE, THANKS, PARTY_INFO, SOLO_HINTS, SOLO_HINT_EVERY_MS, hintFlash,
   loadStyle, loadWords, esc, norm, resolve, fmtSim, fmtRank, bar, calibrate, now, soloOpen, TOP_SIM_MIN } from "./common.js";
 import * as PRACTICE from "../../shared/tutorial/similar-practice.js";
@@ -67,7 +67,7 @@ export function mount(el, { db, fs, player, closed = false }) {
   loadStyle();
   const meRef = fs.doc(db, ...ROOM, "solo", player.id);
   let tbl = null, tblErr = null, me = null, loaded = false;
-  let view = null;        // null(알아서) | "play" | "thanks" | "landing" | "intro"  (마감 뒤엔 "thanks" | "landing"만)
+  let view = null;        // null(알아서) | "play" | "thanks" | "landing" | "intro"  (마감 뒤엔 null(마감 안내) | "thanks"(맞힌 사람) | "landing")
   let page = 0, pTries = [], pMsg = "", pShow = false;   // 설명 쪽 번호, 연습 기록
   const prac = similarPractice(PRACTICE, TOP_SIM_MIN, norm, resolve);
   let lastWord = null, msg = "", lastSent = 0, drawn = null, drawnKey = null;
@@ -108,7 +108,7 @@ export function mount(el, { db, fs, player, closed = false }) {
   const solved = () => me?.solvedAt != null;
   function state() {
     // 마감: 맞혔든 못 맞혔든 정답 공개 + 감사 메시지부터
-    if (closed) return view === "landing" ? "landing" : loaded ? "thanks" : "wait";
+    if (closed) return view === "landing" ? "landing" : view === "thanks" && solved() ? "thanks" : loaded ? "closed" : "wait";
     // 아직 한 번도 안 넣은 사람은 처음에 설명부터
     if (view == null && loaded && !introSeen(player.id) && !(me?.list || []).length) return "intro";
     if (!soloOpen()) return "pre";
@@ -124,6 +124,7 @@ export function mount(el, { db, fs, player, closed = false }) {
     if (drawn === "thanks" || drawn === "landing") stopFx();
     drawn = st; drawnKey = key;
     if (st === "wait") { root.innerHTML = `<div class="sp-center"><p class="muted">불러오는 중…</p></div>`; return; }
+    if (st === "closed") return renderClosed();
     if (st === "intro") return renderIntro();
     if (st === "pre") return renderPre();
     if (st === "play") return renderPlay();
@@ -377,6 +378,25 @@ export function mount(el, { db, fs, player, closed = false }) {
     updateRank();
   }
 
+  // ── 마감 (송년회 시작): 정답 단어와 내 기록. 우승자는 운영 화면에서 발표 ──
+  function renderClosed() {
+    const answer = tbl?.answer || (THANKS.join("").match(/\[(.+)\]/) || [])[1] || "";
+    const best = me?.best;
+    root.innerHTML = `<div class="sp-center so-closed">
+      <div class="emoji" style="font-size:3rem" aria-hidden="true">⏰</div>
+      <p class="sp-big">H2맨틀 마감</p>
+      <p style="margin:0">정답 단어는 <b style="color:var(--gold);font-size:1.8rem">${esc(answer)}</b></p>
+      ${solved() ? `<p style="margin:0">🎉 ${me.n}번 만에 맞혔어요</p>`
+        : me?.n ? `<p class="muted" style="margin:0">${me.n}번 도전${best ? ` · 가장 가까웠던 단어 <b>${esc(best.w)}</b> (${fmtRank(best.r)})` : ""}</p>` : ""}
+      <p class="muted" style="margin:0">🏆 우승자는 큰 화면에서 발표해요</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center">
+        ${solved() ? `<button class="btn" id="soAgain">감사 메시지 다시 보기</button>` : ""}
+        <button class="btn" id="soDday2">🥂 송년회 안내</button>
+      </div></div>`;
+    root.querySelector("#soAgain")?.addEventListener("click", () => { view = "thanks"; render(); });
+    root.querySelector("#soDday2").onclick = () => { view = "landing"; render(); };
+  }
+
   // ── 송년회 카운트다운 ──
   function renderLanding() {
     const at = kst(PARTY_AT);
@@ -393,7 +413,7 @@ export function mount(el, { db, fs, player, closed = false }) {
           <dd>${esc(x.text)}${x.swatches ? `<span class="so-sw" aria-hidden="true">${x.swatches.map(c => `<i style="background:${c}"></i>`).join("")}</span>` : ""}</dd></div>`).join("")}</dl>
         <div class="so-foot">
           ${solved() ? `<span class="pill so-rankpill">H2맨틀 정답 ✓ · <span data-rank></span></span><button class="btn" id="soAgain">감사 메시지 다시 보기</button>`
-            : closed ? `<span class="pill">H2맨틀 마감</span><button class="btn" id="soAgain">정답 다시 보기</button>`
+            : closed ? `<span class="pill">H2맨틀 마감</span><button class="btn" id="soAgain">마감 안내 다시 보기</button>`
             : `<button class="btn primary" id="soBack">H2맨틀 계속하기</button>`}
         </div>
       </div></div>`;
