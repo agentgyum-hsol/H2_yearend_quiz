@@ -2,7 +2,8 @@
 // 채점은 이 화면이 미리 계산된 점수표(data/solo.bin, tools/3_solo.mjs)로 바로 하고,
 // 내 기록은 rooms/similar/solo/{pid} 에 남겨 다른 휴대폰에서 이어 하거나 운영 화면이 순위를 볼 수 있게 합니다.
 // 정답을 맞히면 감사 메시지 → '다음'을 누르면 송년회 카운트다운.
-import { ROOM, RANK_CUTOFF, MIN_GAP_MS, SOLO_OPEN_AT, PARTY_AT, PARTY_TITLE, THANKS, PARTY_INFO, SOLO_HINTS, hintFlash,
+// 송년회가 시작돼 마감되면(closed) 못 맞힌 사람에게도 정답과 감사 메시지를 보여 줌 (AG 2026-12-04).
+import { ROOM, RANK_CUTOFF, MIN_GAP_MS, SOLO_OPEN_AT, PARTY_AT, PARTY_TITLE, THANKS, PARTY_INFO, SOLO_HINTS, SOLO_HINT_EVERY_MS, hintFlash,
   loadStyle, loadWords, esc, norm, resolve, fmtSim, fmtRank, bar, calibrate, now, soloOpen, TOP_SIM_MIN } from "./common.js";
 import * as PRACTICE from "../../shared/tutorial/similar-practice.js";
 import { similarPractice } from "../../shared/tutorial/content.js";
@@ -12,6 +13,7 @@ const introKey = pid => `h2m-intro:${pid}`;
 const introSeen = pid => { try { return localStorage.getItem(introKey(pid)) === "1"; } catch { return false; } };
 const markIntro = pid => { try { localStorage.setItem(introKey(pid), "1"); } catch {} };
 const INTRO_EXAMPLE = ["바캉스", "산타", "성탄절"];
+const HINT_MIN = SOLO_HINT_EVERY_MS / 60_000;
 
 // ── 점수표 ──
 let tableP = null;
@@ -35,7 +37,7 @@ function loadTable() {
     const show = calibrate(sorted);
     const out = (w, x, r) => ({ w, s: show(x), r: r <= RANK_CUTOFF ? r : null });
     return {
-      has,
+      has, answer: words[a],
       at(r) { const i = order[r - 1]; return i == null ? null : { w: words[i], s: show(sorted[r - 1]), r }; },
       lookup(word) {
         const hit = resolve(word, has);
@@ -61,11 +63,11 @@ const kst = iso => { const d = new Date(Date.parse(iso) + 9 * 3600_000); return 
 const ampm = t => `${t.h < 12 ? "오전" : "오후"} ${t.h % 12 || 12}시${t.m ? ` ${t.m}분` : ""}`;
 const reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-export function mount(el, { db, fs, player }) {
+export function mount(el, { db, fs, player, closed = false }) {
   loadStyle();
   const meRef = fs.doc(db, ...ROOM, "solo", player.id);
   let tbl = null, tblErr = null, me = null, loaded = false;
-  let view = null;        // null(알아서) | "play" | "thanks" | "landing" | "intro"
+  let view = null;        // null(알아서) | "play" | "thanks" | "landing" | "intro"  (마감 뒤엔 "thanks" | "landing"만)
   let page = 0, pTries = [], pMsg = "", pShow = false;   // 설명 쪽 번호, 연습 기록
   const prac = similarPractice(PRACTICE, TOP_SIM_MIN, norm, resolve);
   let lastWord = null, msg = "", lastSent = 0, drawn = null, drawnKey = null;
@@ -100,12 +102,13 @@ export function mount(el, { db, fs, player }) {
   }
   tick = setInterval(() => {
     if (state() !== drawn) render();
-    else updateClock();
+    else { updateClock(); if (drawn === "play") renderHints(); }
   }, 250);
 
   const solved = () => me?.solvedAt != null;
   function state() {
-    if (view === "intro") return "intro";
+    // 마감: 맞혔든 못 맞혔든 정답 공개 + 감사 메시지부터
+    if (closed) return view === "landing" ? "landing" : loaded ? "thanks" : "wait";
     // 아직 한 번도 안 넣은 사람은 처음에 설명부터
     if (view == null && loaded && !introSeen(player.id) && !(me?.list || []).length) return "intro";
     if (!soloOpen()) return "pre";
@@ -120,6 +123,7 @@ export function mount(el, { db, fs, player }) {
     if (key === drawnKey && st !== "pre") return;
     if (drawn === "thanks" || drawn === "landing") stopFx();
     drawn = st; drawnKey = key;
+    if (st === "wait") { root.innerHTML = `<div class="sp-center"><p class="muted">불러오는 중…</p></div>`; return; }
     if (st === "intro") return renderIntro();
     if (st === "pre") return renderPre();
     if (st === "play") return renderPlay();
@@ -155,9 +159,10 @@ export function mount(el, { db, fs, player }) {
           : pShow ? `<p style="margin:0">연습 정답은 <b style="color:var(--gold)">${esc(prac.word)}</b> 였어요</p>`
           : pTries.length >= 3 ? `<button class="btn" id="soPShow" type="button">연습 정답 보기</button>` : ""}`; } },
     { t: "막히면 힌트", e: "💡", h: () => `<ul class="rules">
-        <li>틀린 횟수가 ${SOLO_HINTS.map(h => `<b>${h.after}번</b>`).join(", ")}이 되면</li>
+        <li>첫 단어를 넣은 뒤 <b>${HINT_MIN}분마다</b> 힌트가 자동으로 열려요</li>
         <li>정답과 ${SOLO_HINTS.map(h => `<b>${h.rank}위</b>`).join(", ")} 단어를 차례로 보여 줘요</li>
-        <li>목록에 없는 단어나 이미 넣은 단어는 횟수에 안 들어가요</li></ul>` },
+        <li>그 단어를 이미 넣었다면 바로 위 순위의 다른 단어를 보여 줘요</li>
+        <li>목록에 없는 단어, 이미 넣은 단어, 힌트 단어는 횟수에 안 들어가요</li></ul>` },
     { t: "정답은 비밀로!", e: "🤫", h: () => `<ul class="rules">
         <li><b>개인전</b>이에요. 정답이나 가까운 단어를 알려 주면 <b>내 수상 기회가 줄어요</b></li>
         <li>맞힌 뒤에도 비밀을 지켜 주세요</li></ul>` },
@@ -224,7 +229,7 @@ export function mount(el, { db, fs, player }) {
         <li>진행자 없이 각자 편할 때 풀면 돼요</li>
         <li>정답 단어 하나를 맞히는 게임이에요. 아무 단어나 넣으면 얼마나 가까운지 <b>유사도</b>와 <b>순위</b>가 나와요</li>
         <li><b>적은 횟수</b>로 맞힐수록 높은 순위예요. 시간 제한은 없어요</li>
-        <li>틀린 횟수가 ${SOLO_HINTS.map(h => h.after).join(", ")}번이 되면 ${SOLO_HINTS.map(h => h.rank).join(", ")}위 단어를 힌트로 보여 줘요</li>
+        <li>첫 단어를 넣은 뒤 ${HINT_MIN}분마다 ${SOLO_HINTS.map(h => h.rank).join(", ")}위 단어를 힌트로 보여 줘요</li>
         <li>개인전이에요. 정답은 <b>비밀</b>로! 알려 주면 내 수상 기회가 줄어요 🤫</li>
         <li>진행자가 다른 게임을 시작하면 화면이 자동으로 바뀝니다</li>
       </ul>
@@ -265,6 +270,7 @@ export function mount(el, { db, fs, player }) {
     if (!x) { input.value = ""; return say(`"${typed}"는 단어 목록에 없어요. 다른 단어를 넣어 주세요 (횟수에 안 들어가요)`); }
     const list = me?.list || [];
     if (list.some(y => y.w === x.w)) { lastWord = x.w; input.value = ""; renderList(); return say(`"${x.w}"는 이미 넣은 단어예요`); }
+    if (hintWords().some(h => h.w === x.w)) { input.value = ""; return say(`"${x.w}"는 힌트로 받은 단어예요 (횟수에 안 들어가요)`); }
     if (lastSent + MIN_GAP_MS > Date.now()) return say("조금만 천천히 넣어 주세요");
     lastSent = Date.now();
     const t = now();
@@ -286,13 +292,37 @@ export function mount(el, { db, fs, player }) {
     } finally { input.focus?.(); }
   }
 
-  // 틀린 횟수에 따라 열리는 힌트. 기록에 따로 남기지 않고 횟수로 매번 계산
-  function renderHints(wrong) {
+  // 첫 추측부터 시간이 지나면 열리는 힌트. 기록에 따로 남기지 않고 firstAt과 지금 시각으로 매번 계산.
+  // 그 순위 단어를 이미 넣었으면 바로 위 순위에서 아직 안 넣은 단어로 대체. 공개된 힌트 단어는 추측으로 못 넣게 막으므로
+  // 나중에 단어를 더 넣어도 이미 열린 힌트 단어는 바뀌지 않음.
+  function hintWords() {
+    if (!tbl || me?.firstAt == null) return [];
+    const el = (solved() ? me.solvedAt : now()) - me.firstAt;
+    const guessed = new Set((me.list || []).map(x => x.w)), used = new Set();
+    const out = [];
+    for (const h of SOLO_HINTS) {
+      if (el < h.afterMs) break;
+      for (let r = h.rank; r >= 1; r--) {
+        const x = tbl.at(r);
+        if (x && !guessed.has(x.w) && !used.has(x.w)) { used.add(x.w); out.push({ ...x, want: h.rank, at: me.firstAt + h.afterMs }); break; }
+      }
+    }
+    return out;
+  }
+  let hintsKey = "";
+  function renderHints() {
     const box = root.querySelector("#soHints"); if (!box || !tbl) return;
-    const open = SOLO_HINTS.filter(h => wrong >= h.after).map(h => ({ ...tbl.at(h.rank), at: null }));
-    const next = SOLO_HINTS.find(h => wrong < h.after);
-    box.innerHTML = open.map(h => `<span class="${hintFlash(h)}"><small>💡 ${h.r}위 힌트</small> ${esc(h.w)}</span>`).join("")
-      + (next && !solved() ? `<small class="muted so-next-hint">${next.after - wrong}번 더 틀리면 ${next.rank}위 힌트</small>` : "");
+    const open = hintWords();
+    const next = me?.firstAt == null ? SOLO_HINTS[0] : SOLO_HINTS.find(h => now() - me.firstAt < h.afterMs);
+    const left = next && me?.firstAt != null ? Math.max(0, Math.ceil((me.firstAt + next.afterMs - now()) / 1000)) : null;
+    const tail = !next || solved() ? ""
+      : left == null ? `첫 단어를 넣으면 ${HINT_MIN}분마다 힌트가 열려요`
+      : `${Math.floor(left / 60)}:${pad(left % 60)} 뒤 ${next.rank}위 힌트`;
+    const key = open.map(h => h.w).join() + "|" + tail;
+    if (key === hintsKey && box.childElementCount + box.textContent.length) return;
+    hintsKey = key;
+    box.innerHTML = open.map(h => `<span class="${hintFlash(h)}"><small>💡 ${h.want}위 힌트${h.r !== h.want ? ` → ${h.r}위` : ""}</small> ${esc(h.w)}</span>`).join("")
+      + (tail ? `<small class="muted so-next-hint">${tail}</small>` : "");
   }
 
   function rowHtml(x, i, cls = "") {
@@ -305,7 +335,7 @@ export function mount(el, { db, fs, player }) {
     const last = list.find(x => x.w === lastWord);
     root.querySelector("#spLast").innerHTML = last ? `<div class="muted" style="font-size:.85rem">방금 넣은 단어</div>${rowHtml(last, last.i, "latest")}` : "";
     root.querySelector("#soCount").textContent = list.length ? `내 추측 ${list.length}번` : "";
-    renderHints(list.length);
+    hintsKey = ""; renderHints();
     const rows = [...list].sort((a, b) => b.s - a.s);
     box.innerHTML = rows.length ? rows.map(x => rowHtml(x, x.i)).join("")
       : `<p class="muted" style="text-align:center">아직 추측이 없어요. 아무 단어나 시작해 보세요!</p>`;
@@ -326,13 +356,20 @@ export function mount(el, { db, fs, player }) {
       return `<span class="so-line key">${pre}${key}${[...m[3]].map(ch).join("")}</span>`;
     }).join("");
     const done = d;
-    root.innerHTML = `<div class="so-fx so-thanks" role="dialog" aria-label="정답">
+    // 마감 뒤 못 맞힌 사람: 정답 공개 + 내 기록
+    const ok = solved();
+    const badge = ok ? `🎉 정답! <b>${esc(me?.list?.at(-1)?.w || tbl?.answer || "")}</b>` : `⏰ H2맨틀 마감 · 정답 공개`;
+    const best = me?.best;
+    const stat = ok ? `<span class="so-rank" data-rank></span><span class="muted">${me?.n || 0}번 만에 · ${fmtTime(me?.solvedMs)}</span>`
+      : me?.n ? `<span class="muted">${me.n}번 도전${best ? ` · 가장 가까웠던 단어 <b>${esc(best.w)}</b> (${fmtRank(best.r)})` : ""}</span>`
+      : `<span class="muted">함께해 주셔서 고마워요</span>`;
+    root.innerHTML = `<div class="so-fx so-thanks" role="dialog" aria-label="${ok ? "정답" : "정답 공개"}">
       <canvas class="so-canvas"></canvas>
       <div class="so-ring" aria-hidden="true"></div><div class="so-ring r2" aria-hidden="true"></div>
       <div class="so-inner">
-        <div class="so-badge">🎉 정답! <b>${esc(me?.list?.at(-1)?.w || "")}</b></div>
+        <div class="so-badge">${badge}</div>
         <h1 class="so-msg" aria-label="${esc(THANKS.join(" ").replace(/[[\]]/g, ""))}">${lines}<span class="so-shine" style="--d:${done.toFixed(2)}s" aria-hidden="true"></span></h1>
-        <p class="so-stat" style="--d:${(done + 0.4).toFixed(2)}s"><span class="so-rank" data-rank></span><span class="muted">${me?.n || 0}번 만에 · ${fmtTime(me?.solvedMs)}</span></p>
+        <p class="so-stat" style="--d:${(done + 0.4).toFixed(2)}s">${stat}</p>
         <button class="btn primary so-next" style="--d:${(done + 0.9).toFixed(2)}s" id="soNext">다음 ›</button>
       </div></div>`;
     root.querySelector("#soNext").onclick = () => { view = "landing"; render(); };
@@ -356,10 +393,11 @@ export function mount(el, { db, fs, player }) {
           <dd>${esc(x.text)}${x.swatches ? `<span class="so-sw" aria-hidden="true">${x.swatches.map(c => `<i style="background:${c}"></i>`).join("")}</span>` : ""}</dd></div>`).join("")}</dl>
         <div class="so-foot">
           ${solved() ? `<span class="pill so-rankpill">H2맨틀 정답 ✓ · <span data-rank></span></span><button class="btn" id="soAgain">감사 메시지 다시 보기</button>`
+            : closed ? `<span class="pill">H2맨틀 마감</span><button class="btn" id="soAgain">정답 다시 보기</button>`
             : `<button class="btn primary" id="soBack">H2맨틀 계속하기</button>`}
         </div>
       </div></div>`;
-    root.querySelector("#soAgain")?.addEventListener("click", () => { view = "thanks"; render(); });
+    root.querySelector("#soAgain")?.addEventListener("click", () => { view = closed ? null : "thanks"; render(); });
     root.querySelector("#soBack")?.addEventListener("click", () => { view = "play"; render(); });
     startFx(root.querySelector(".so-canvas"), "snow");
     updateClock(); updateRank();
