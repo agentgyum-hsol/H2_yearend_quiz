@@ -198,7 +198,7 @@ async function investSteps(g) {
     { title: `속보가 뜨면 ${FS}초 토의`, big: () => `${big("⚡💬")}${li([`본장 ${FA}초째 추가 속보! 장이 <b>${FS}초</b> 멈춰요`, "이때만 큰 화면에 <b>모두의 평균 투자 비율</b>이 공개돼요", "따라갈지, 거꾸로 갈지 주변과 토의하세요"])}`,
       phone: li([`속보가 뜨면 장이 ${FS}초 멈춰요`, "큰 화면에 모두의 투자 비율이 떠요. 토의 타임!"]) },
     { title: "연습 투자", practice: { id: "invest", phase: "play" },
-      big: live => `${news}<div class="tu-live"><span class="pill">주문 ${live.docs.filter(d => d.alloc).length}명</span></div><p class="muted" style="margin:0">휴대폰 슬라이더로 비율을 정하고 '주문'을 눌러 보세요.</p>`, phone: "" },
+      big: live => `${news}<div class="tu-count" style="justify-content:center"><span class="muted">주문</span><b style="font-size:clamp(2.4rem,5vw,4rem)">${live.docs.filter(d => d.alloc).length}</b><span class="muted" style="font-size:1.4rem">/ ${live.players.length}명</span></div><p class="muted" style="margin:0">휴대폰 슬라이더로 비율을 정하고 '주문'을 눌러 보세요.</p>`, phone: "" },
     { title: "연습 결과", practice: { id: "invest", phase: "reveal" },
       big: live => {
         const res = live.docs.filter(d => d.alloc).map(d => ({ nick: d.nick, v: investResult(START, d.alloc), at: d.at || 0 }))
