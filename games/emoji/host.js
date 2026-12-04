@@ -5,7 +5,8 @@ import { ms } from "../../shared/db.js";
 import { GAMES } from "../../shared/games.js";
 import { watchWinners, pickWinner, otherGameTitle, confirmWinner, clearWinner } from "../../shared/winners.js";
 
-const TOP_N = 5; // 최종 발표에서 공개하는 등수
+const TOP_N = 5;
+const REVEAL_DELAY_MS = 3000; // 시간 종료 뒤 자동 정답 공개까지 // 최종 발표에서 공개하는 등수
 const TITLES = Object.fromEntries(GAMES.map(g => [g.id, g.title]));
 
 const LOBBY = { phase: "lobby", q: 0, startedAt: null, hintAt: null, duration: null, finalStep: 0, reserveNext: MAIN };
@@ -16,14 +17,17 @@ export function mount(el, { db, fs }) {
   const col = name => fs.collection(db, ...ROOM, name);
 
   let room = null, players = [], answers = [], results = {}, scores = [], winners = {};
-  let ansUnsub = null, ansQ = null, tick = null, resetArmed = false, endArmed = false;
+  let ansUnsub = null, ansQ = null, tick = null, resetArmed = false, endArmed = false, busy = false, autoQ = null;
   const unsubs = [];
 
   el.innerHTML = `<div class="eh">
     <div class="eh-top"><div class="display" style="font-size:1.5rem">이게 제 <span style="color:var(--dancheong)">이모지</span>야👽</div><div class="meta" id="ehMeta"></div></div>
     <div class="eh-progress"><i id="ehBar" style="width:0%"></i></div>
-    <div class="eh-stage" id="ehStage" aria-live="polite"></div>
-    <div class="eh-wrong" id="ehWrong" aria-label="지금 들어온 오답"></div>
+    <div class="eh-mid">
+      <aside class="eh-side eh-wrong" id="ehWrong" aria-label="지금 들어온 오답"></aside>
+      <div class="eh-stage" id="ehStage" aria-live="polite"></div>
+      <aside class="eh-side eh-right" id="ehRight" aria-label="정답자 명단"></aside>
+    </div>
     <div class="eh-controls" id="ehCtl"></div>
   </div>`;
   const $ = id => el.querySelector("#" + id);
@@ -52,23 +56,26 @@ export function mount(el, { db, fs }) {
 
   // ── 진행 동작 ──
   async function startQ(i) {
-    await fs.updateDoc(roomRef, { phase: "question", q: i, startedAt: fs.serverTimestamp(), hintAt: null, duration: durationFor(ALL[i]) });
+    await fs.updateDoc(roomRef, { phase: "question", q: i, startedAt: fs.serverTimestamp(), hintAt: null, duration: durationFor(ALL[i]), endWhy: null });
   }
   async function hint() {
     if (room?.phase === "question" && !room.hintAt) await fs.updateDoc(roomRef, { hintAt: fs.serverTimestamp() });
   }
+  // 한 번 정답을 낸 사람은 휴대폰이 그 답과 시간(okText, okAt)을 계속 들고 다님.
+  // 그 뒤에 다시 눌러도(같은 답이든 다른 답이든) 처음 맞힌 시간으로 채점
+  const eff = a => a.okAt != null ? { text: a.okText, at: a.okAt } : { text: a.text, at: a.at };
   // 답 하나 채점. 마감 뒤에 낸 답과, 이번 문제 시작 전에 남아 있던 예전 답은 제외(null)
   function markOf(a) {
     const q = ALL[room.q];
     const startedAt = ms(room.startedAt), hintAt = ms(room.hintAt), duration = room.duration || durationFor(q), mult = multFor(q);
-    const at = ms(a.at);
+    const e = eff(a), at = ms(e.at);
     if (at != null && startedAt != null && (at > startedAt + duration + GRACE_MS || at < startedAt - 1000)) return null;
-    const ok = isCorrect(q, a.text);
+    const ok = isCorrect(q, e.text);
     const t = at != null && startedAt != null ? Math.max(0, at - startedAt) : duration;
     const ifOk = points({ at, startedAt, hintAt, duration, mult });
     return { ok, auto: ok, t, pts: ok ? ifOk : 0, ifOk };
   }
-  async function reveal() {
+  async function reveal(why = null) {
     if (room?.phase !== "question") return;
     const marks = {};
     // 마감 직전에 낸 답이 아직 구독으로 안 들어왔을 수 있어서, 채점할 때는 서버에서 한 번 더 읽음
@@ -79,7 +86,7 @@ export function mount(el, { db, fs }) {
     const b = fs.writeBatch(db);
     b.set(fs.doc(db, ...ROOM, "results", String(room.q)), { marks });
     if (!isReserve(room.q)) writeTotals(b, { ...results, [room.q]: { marks } }, room.q);
-    b.update(roomRef, { phase: "reveal" });
+    b.update(roomRef, { phase: "reveal", endWhy: why });
     await b.commit();
   }
   // 정답 공개 뒤에 도착한 답(휴대폰 전송이 늦은 경우)도 마감 안에 낸 것이면 채점에 넣음
@@ -169,7 +176,7 @@ export function mount(el, { db, fs }) {
     const done = room.phase === "final" || isReserve(room.q) ? MAIN : room.q + (room.phase === "reveal" ? 1 : 0);
     $("ehBar").style.width = room.phase === "lobby" ? "0%" : `${(done / MAIN) * 100}%`;
     clearInterval(tick); tick = null;
-    renderWrong();
+    renderWrong(); renderRight();
 
     if (room.phase === "lobby") {
       $("ehMeta").innerHTML = `<span class="pill">${MAIN}문제</span><span class="pill">참가 ${players.length}명</span>`;
@@ -206,7 +213,7 @@ export function mount(el, { db, fs }) {
       $("ehMeta").innerHTML = meta(q);
       const reserve = isReserve(room.q);
       const marks = results[room.q]?.marks || {};
-      const list = Object.entries(marks).map(([pid, m]) => ({ pid, ...m, ...(answers.find(a => a.pid === pid) || {}) }))
+      const list = Object.entries(marks).map(([pid, m]) => { const a = answers.find(a => a.pid === pid) || {}; return { pid, ...m, ...a, text: a.okAt != null ? a.okText : a.text }; })
         .sort((a, b) => (b.ok - a.ok) || (reserve ? a.t - b.t : b.pts - a.pts));
       const nOk = list.filter(x => x.ok).length;
       const hidden = !reserve && room.q >= MAIN - HIDE_LAST;
@@ -219,6 +226,7 @@ export function mount(el, { db, fs }) {
         : `<div class="muted" style="margin-bottom:6px">현재 순위</div>
            <div class="eh-board">${ranked(scores).slice(0, 5).map(r => `<div><span class="r">${r.rank}</span><span class="n">${esc(r.nick)}</span><span class="s">${r.score}</span></div>`).join("")}</div>`;
       $("ehStage").innerHTML = `
+        ${room.endWhy === "allOk" ? `<div class="eh-allok">🎉 전원 정답!</div>` : ""}
         ${emojiHtml(q, true)}
         <div class="eh-reveal${q.img ? " has-photo" : ""}">
           ${photoHtml(q.img)}
@@ -300,8 +308,10 @@ export function mount(el, { db, fs }) {
     const q = ALL[room.q], dur = room.duration || durationFor(q), st = ms(room.startedAt);
     const left = st == null ? dur : st + dur - Date.now();
     const s = Math.max(0, Math.ceil(left / 1000));
-    t.textContent = s > 0 ? `⏱ ${s}초` : "⏰ 시간 끝!";
+    t.textContent = s > 0 ? `⏱ ${s}초` : `⏰ 시간 끝! ${Math.max(1, Math.ceil((left + REVEAL_DELAY_MS) / 1000))}초 뒤 정답 공개`;
     t.className = "eh-timer" + (s <= 0 ? " over" : s <= 10 ? " warn" : "");
+    // 시간이 끝나면 3초 기다렸다가 자동으로 정답 공개 (늦게 도착하는 답은 GRACE_MS 2초까지 받아 줌)
+    if (st != null && left <= -REVEAL_DELAY_MS) autoReveal(null);
     const h = hintTime(st, ms(room.hintAt), dur);
     const on = room.hintAt != null || (h != null && Date.now() >= h);
     if (on !== hintShown || !$("ehHint").innerHTML !== !on) {
@@ -310,10 +320,39 @@ export function mount(el, { db, fs }) {
       const hb = $("hintBtn"); if (hb) hb.hidden = on;
     }
   }
+  // 자동 정답 공개(시간 종료 3초 뒤, 또는 전원 정답). 문제마다 한 번만
+  function autoReveal(why) {
+    if (room?.phase !== "question" || autoQ === room.q || busy) return;
+    autoQ = room.q;
+    act("reveal", why);
+  }
+  // 지금 맞힌 사람들 (처음 맞힌 시간 순)
+  function okNow() {
+    if (room?.phase !== "question") return [];
+    const ids = new Set(players.map(p => p.id));
+    return answers.map(a => ({ a, m: markOf(a) })).filter(x => x.m?.ok && ids.has(x.a.pid))
+      .sort((x, y) => x.m.t - y.m.t).map(x => ({ nick: x.a.nick, t: x.m.t }));
+  }
   function renderLive() {
     const c = $("ehCount"); if (!c) return;
     c.innerHTML = `제출 <b>${answers.length}</b> / ${players.length}`;
     renderWrong();
+    const ok = renderRight();
+    // 참가자 전원이 맞히면 시간이 남아도 바로 정답 공개
+    if (players.length > 0 && ok.length >= players.length) autoReveal("allOk");
+  }
+  // ── 정답자 명단: 오른쪽에 맞힌 순서대로 이름만 (답은 안 보여 줌) ──
+  const RIGHT_MAX = 14;
+  function renderRight() {
+    const r = $("ehRight"); if (!r) return [];
+    if (room?.phase !== "question") { r.dataset.html = ""; r.innerHTML = ""; return []; }
+    const ok = okNow(), shown = ok.slice(0, RIGHT_MAX), more = ok.length - shown.length;
+    const html = `<div class="eh-side-h">🎯 정답자 <b>${ok.length}</b>명</div>`
+      + (ok.length ? shown.map((x, i) => `<div class="eh-okrow"><span class="r">${i + 1}</span><span class="n">${esc(x.nick)}</span><span class="s">${(x.t / 1000).toFixed(1)}초</span></div>`).join("")
+        + (more > 0 ? `<div class="eh-okmore">외 ${more}명</div>` : "")
+        : `<div class="eh-side-empty">첫 정답자는 누구?</div>`);
+    if (r.dataset.html !== html) { r.dataset.html = html; r.innerHTML = html; }
+    return ok;
   }
   // ── 오답 전광판: 문제 푸는 동안 들어온 틀린 답을 큰 화면에 실시간으로 ──
   // 같은 답(띄어쓰기 무시)은 한 칸으로 묶어 ×N, 최근 것이 앞. 정답과 너무 비슷한 답은 글자를 가리고 "아깝다"만.
@@ -326,7 +365,7 @@ export function mount(el, { db, fs }) {
     if (seenQ !== room.q) { seenQ = room.q; seenWrong = new Set(); }
     let close = 0;
     for (const a of answers) {
-      if (!a.text || !markOf(a) || isCorrect(q, a.text)) continue;
+      if (!a.text || !markOf(a) || markOf(a).ok) continue;
       if (similarity(q, a.text) >= CLOSE_HIDE) { close++; continue; }
       const key = normalize(a.text), at = ms(a.at) ?? Date.now();
       const g = groups.get(key) || { key, text: a.text, nicks: [], at: 0 };
@@ -336,7 +375,8 @@ export function mount(el, { db, fs }) {
     const list = [...groups.values()].sort((a, b) => b.at - a.at);
     const shown = list.slice(0, WRONG_MAX);
     const more = list.length - shown.length;
-    const html = (shown.length || close ? `<div class="eh-wrong-h">🙊 지금 들어온 오답</div>` : "")
+    const html = `<div class="eh-side-h">🙊 오답</div>`
+      + (shown.length || close ? "" : `<div class="eh-side-empty">아직 없어요</div>`)
       + shown.map(g => `<span class="eh-wbub${g.nicks.length > 1 ? " many" : ""}${seenWrong.has(g.key + g.nicks.length) ? "" : " new"}"><b>${esc(g.text)}</b>${g.nicks.length > 1
           ? `<i>×${g.nicks.length}</i>` : `<small>${esc(g.nicks[0])}</small>`}</span>`).join("")
       + (close ? `<span class="eh-wbub close"><b>🤏 아깝다!</b><i>×${close}</i></span>` : "")
@@ -345,13 +385,12 @@ export function mount(el, { db, fs }) {
     if (w.dataset.html !== html) { w.dataset.html = html; w.innerHTML = html; }
   }
 
-  let busy = false;
-  async function act(a) {
+  async function act(a, why = null) {
     if (busy) return; busy = true;
     try {
       if (a === "start") await startQ(0);
       else if (a === "hint") await hint();
-      else if (a === "reveal") await reveal();
+      else if (a === "reveal") await reveal(why);
       else if (a === "next") await next();
       else if (a === "end") await endNow();
       else if (a === "step") await step();

@@ -111,9 +111,31 @@
 .ep-type { text-align: center; font-family: var(--display); font-size: 1.4rem; color: var(--gold); margin-bottom: 4px; }
 
 /* 오답 전광판 (운영자 화면) */
-.eh-wrong { display: flex; flex-wrap: wrap; justify-content: center; align-content: flex-start; gap: 8px; max-height: 24vh; overflow: hidden; flex-shrink: 0; }
-.eh-wrong:empty { display: none; }
-.eh-wrong-h { flex-basis: 100%; text-align: center; color: var(--muted); font-size: .95rem; }
+/* 문제 화면: 왼쪽 오답 · 가운데 문제 · 오른쪽 정답자 */
+.eh-mid { flex: 1; min-height: 0; display: flex; gap: 14px; }
+.eh-mid > .eh-stage { flex: 1; min-width: 0; }
+.eh-side { flex: 0 0 clamp(180px, 20vw, 300px); min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 8px;
+  background: var(--night-2); border-radius: 20px; padding: 16px 14px; }
+.eh-side:empty { display: none; }
+.eh-side-h { font-size: clamp(1rem, 1.6vw, 1.3rem); color: var(--muted); padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.eh-side-h b { font-family: var(--mono); color: var(--pine); font-size: 1.25em; }
+.eh-side-empty { color: var(--muted); font-size: .95rem; padding-top: 4px; }
+.eh-wrong { align-items: flex-start; }
+.eh-wrong .eh-side-h { align-self: stretch; }
+.eh-right .eh-side-h { color: var(--pine); }
+.eh-okrow { display: grid; grid-template-columns: 1.8em minmax(0, 1fr) auto; gap: 8px; align-items: baseline; padding: 3px 2px;
+  font-size: clamp(1rem, 1.7vw, 1.35rem); animation: eh-pop .35s cubic-bezier(.2,1.4,.4,1); }
+.eh-okrow .r { font-family: var(--mono); color: var(--muted); font-size: .8em; }
+.eh-okrow .n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.eh-okrow .s { font-family: var(--mono); color: var(--muted); font-size: .75em; font-variant-numeric: tabular-nums; }
+.eh-side-h + .eh-okrow .n { color: var(--gold); }
+.eh-okmore { color: var(--muted); font-size: .9rem; }
+.eh-allok { font-family: var(--display); font-size: clamp(1.6rem, 4vw, 2.8rem); color: var(--gold); animation: eh-pop .5s cubic-bezier(.2,1.4,.4,1); }
+@media (max-width: 860px) {
+  .eh-mid { flex-direction: column; }
+  .eh-side { flex: none; max-height: 26vh; }
+  .eh-mid > .eh-wrong { order: 2; } .eh-mid > .eh-right { order: 3; }
+}
 .eh-wbub { display: inline-flex; align-items: baseline; gap: 6px; padding: 6px 12px; border-radius: 999px;
   background: color-mix(in srgb, var(--paper) 8%, transparent); border: 1px solid var(--line);
   font-size: clamp(1rem, 1.9vw, 1.4rem); max-width: 100%; }
