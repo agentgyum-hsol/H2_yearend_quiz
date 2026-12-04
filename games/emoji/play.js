@@ -1,5 +1,5 @@
 // 이모지 퀴즈 참가자 화면 (휴대폰)
-import { ALL, MAIN, isReserve, LVL_NAME, durationFor, multFor, hintTime, chosung } from "./questions.js";
+import { ALL, MAIN, isReserve, LVL_NAME, durationFor, multFor, hintTime, chosung, isCorrect, normalize } from "./questions.js";
 import { ROOM, loadStyle, esc } from "./common.js";
 import { ms } from "../../shared/db.js";
 
@@ -120,10 +120,17 @@ export function mount(el, { db, fs, player }) {
     const input = root.querySelector("#epText");
     const text = input.value.trim();
     if (!text || timeUp() || room.phase !== "question") return;
+    // 같은 답을 여러 번 눌러도 다시 보내지 않음 (제출 시간이 늦춰지지 않게)
+    const prev = myAnswer;
+    if (prev && normalize(prev.text) === normalize(text)) { renderSent(); return; }
+    // 이미 정답을 낸 사람은 처음 맞힌 답과 시간을 그대로 들고 감 → 나중에 고쳐 내도 점수는 첫 정답 기준
+    const prevOk = prev ? (prev.okAt != null ? { text: prev.okText, at: prev.okAt } : isCorrect(ALL[room.q], prev.text) ? { text: prev.text, at: prev.at } : null) : null;
+    if (prevOk && prevOk.at == null) return; // 첫 정답이 아직 서버에 저장 중
+    const data = { pid: player.id, nick: player.nick, q: room.q, text, at: fs.serverTimestamp() };
+    if (prevOk) { data.okText = prevOk.text; data.okAt = prevOk.at; }
     const btn = root.querySelector("#epBtn"); btn.disabled = true;
     try {
-      await fs.setDoc(fs.doc(db, ...ROOM, "answers", `${room.q}_${player.id}`),
-        { pid: player.id, nick: player.nick, q: room.q, text, at: fs.serverTimestamp() });
+      await fs.setDoc(fs.doc(db, ...ROOM, "answers", `${room.q}_${player.id}`), data);
     } catch (err) {
       root.querySelector("#epSent").textContent = "보내지 못했어요. 다시 눌러 주세요.";
     } finally { btn.disabled = timeUp(); }
