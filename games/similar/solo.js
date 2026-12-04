@@ -1,6 +1,6 @@
 // H2맨틀 자율 참여 (휴대폰). 행사 당일 09:00부터 진행자 없이 각자 풉니다.
 // 채점은 이 화면이 미리 계산된 점수표(data/solo.bin, tools/3_solo.mjs)로 바로 하고,
-// 내 기록은 rooms/similar/solo/{pid} 에 남겨 다른 휴대폰에서 이어 하거나 운영 화면이 순위를 볼 수 있게 합니다.
+// 내 기록은 rooms/similar/solo/{pid} 에 남겨 다른 휴대폰에서 이어 하거나 운영 화면이 행운번호를 추첨할 수 있게 합니다.
 // 정답을 맞히면 감사 메시지 → '다음'을 누르면 송년회 카운트다운.
 // 송년회가 시작돼 마감되면(closed) 정답 단어와 내 기록만 보여 줌. 감사 메시지는 맞혔을 때만 (AG 2026-12-04).
 import { ROOM, RANK_CUTOFF, MIN_GAP_MS, SOLO_OPEN_AT, PARTY_AT, PARTY_TITLE, THANKS, PARTY_INFO, SOLO_HINTS, SOLO_HINT_EVERY_MS, SOLO_HINT_EVERY_N, hintFlash,
@@ -86,21 +86,15 @@ export function mount(el, { db, fs, player, closed = false }) {
     if (!me || !d || (d.n || 0) >= (me.n || 0)) me = d;
     loaded = true; render();
   }));
-  // 내 순위: 맞힌 사람 문서만 구독 (적은 추측 횟수 → 걸린 시간 순). 맞힌 사람이 생길 때만 읽기가 늘어남
+  // 맞힌 사람 수: 맞힌 사람 문서만 구독. 순위·등수는 보여 주지 않음 (AG 요청 2026-12-04: 행운번호 추첨)
   let solvers = [];
   unsubs.push(fs.onSnapshot(fs.query(fs.collection(db, ...ROOM, "solo"), fs.where("solvedAt", ">", 0)), s => {
     solvers = s.docs.map(d => ({ id: d.id, n: d.data().n, t: d.data().solvedMs ?? 0, at: d.data().solvedAt }));
     updateRank();
   }, e => console.warn("solo rank", e)));
-  function myRank() {
-    if (!solved()) return null;
-    const all = solvers.some(x => x.id === player.id) ? solvers : [...solvers, { id: player.id, n: me.n, t: me.solvedMs ?? 0, at: me.solvedAt }];
-    all.sort((a, b) => a.n - b.n || a.t - b.t || a.at - b.at);
-    return { rank: all.findIndex(x => x.id === player.id) + 1, total: all.length };
-  }
   function updateRank() {
-    const r = myRank();
-    root.querySelectorAll("[data-rank]").forEach(e => { e.innerHTML = r ? `현재 <b>${r.rank}위</b> <small>/ 맞힌 ${r.total}명</small>` : ""; });
+    const total = solvers.length + (solved() && !solvers.some(x => x.id === player.id) ? 1 : 0);
+    root.querySelectorAll("[data-rank]").forEach(e => { e.innerHTML = solved() ? `🍀 행운번호 <b>${me.n}번</b> <small>· 지금까지 ${total}명 성공</small>` : ""; });
   }
   tick = setInterval(() => {
     if (state() !== drawn) render();
@@ -171,9 +165,9 @@ export function mount(el, { db, fs, player, closed = false }) {
         <li><b>개인전</b>이에요. 정답이나 가까운 단어를 알려 주면 <b>내 수상 기회가 줄어요</b></li>
         <li>맞힌 뒤에도 비밀을 지켜 주세요</li></ul>` },
     { t: "우승은?", e: "🏆", h: () => `<ul class="rules">
-        <li><b>가장 적은 횟수</b>로 맞힌 사람이 우승</li>
-        <li>횟수가 같으면 첫 추측부터 맞힐 때까지 <b>더 빨리</b> 맞힌 사람</li>
-        <li>송년회가 시작되면 마감돼요</li></ul>` },
+        <li>정답을 맞히면 그때까지의 <b>시도 횟수</b>가 내 <b>🍀 행운번호</b>예요 (17번 만에 맞히면 17번)</li>
+        <li>송년회 때 행운번호를 <b>추첨</b>해요. 같은 번호가 여럿이면 <b>더 빨리</b> 맞힌 사람이 우승</li>
+        <li>못 맞히면 행운번호가 없어요. 송년회가 시작되면 마감돼요</li></ul>` },
   ];
   function renderIntro() {
     const n = PAGES.length, i = Math.min(page, n - 1), pg = PAGES[i], last = i === n - 1;
@@ -232,7 +226,7 @@ export function mount(el, { db, fs, player, closed = false }) {
       <ul class="rules">
         <li>진행자 없이 각자 편할 때 풀면 돼요</li>
         <li>정답 단어 하나를 맞히는 게임이에요. 아무 단어나 넣으면 얼마나 가까운지 <b>유사도</b>와 <b>순위</b>가 나와요</li>
-        <li><b>적은 횟수</b>로 맞힐수록 높은 순위예요. 시간 제한은 없어요</li>
+        <li>맞히면 시도 횟수가 <b>🍀 행운번호</b>, 송년회 때 추첨해요. 시간 제한은 없어요</li>
         <li>첫 단어부터 ${HINT_MIN}분·${SOLO_HINT_EVERY_N}번마다 ${SOLO_HINTS.map(h => h.rank).join(", ")}위 단어를 힌트로 보여 줘요 (시간과 횟수 둘 다 채워야 열려요)</li>
         <li>개인전이에요. 정답은 <b>비밀</b>로! 알려 주면 내 수상 기회가 줄어요 🤫</li>
         <li>진행자가 다른 게임을 시작하면 화면이 자동으로 바뀝니다</li>
@@ -247,7 +241,7 @@ export function mount(el, { db, fs, player, closed = false }) {
     const ready = tbl && loaded && synced;
     root.innerHTML = `
       <div class="sp-meta"><span class="pill">H2맨틀 · 자율 참여</span><button class="so-dday" id="soIntro" type="button">📖 설명</button><button class="so-dday" id="soDday" type="button" aria-label="송년회 카운트다운 보기"></button></div>
-      <ul class="rules so-rules"><li>정답 단어를 맞혀 보세요. <b>적은 횟수</b>로 맞힐수록 높은 순위</li><li>유사도가 높은 단어를 따라가세요 (1위 단어가 90점쯤)</li><li>정답은 비밀로! 🤫</li></ul>
+      <ul class="rules so-rules"><li>정답 단어를 맞혀 보세요. 맞히면 시도 횟수가 <b>🍀 행운번호</b></li><li>유사도가 높은 단어를 따라가세요 (1위 단어가 90점쯤)</li><li>정답은 비밀로! 🤫</li></ul>
       <div class="sp-hints" id="soHints"></div>
       <form id="spForm" autocomplete="off">
         <input class="field" id="spText" maxlength="12" placeholder="${ready ? "단어를 넣어 보세요" : tblErr ? "점수표를 못 받았어요. 새로고침해 주세요" : "불러오는 중…"}" enterkeyhint="send" autocapitalize="off" spellcheck="false" ${ready ? "" : "disabled"}>
@@ -367,7 +361,7 @@ export function mount(el, { db, fs, player, closed = false }) {
     const ok = solved();
     const badge = ok ? `🎉 정답! <b>${esc(me?.list?.at(-1)?.w || tbl?.answer || "")}</b>` : `⏰ H2맨틀 마감 · 정답 공개`;
     const best = me?.best;
-    const stat = ok ? `<span class="so-rank" data-rank></span><span class="muted">${me?.n || 0}번 만에 · ${fmtTime(me?.solvedMs)}</span>`
+    const stat = ok ? `<span class="so-rank" data-rank></span><span class="muted">${fmtTime(me?.solvedMs)} 만에 맞혔어요</span>`
       : me?.n ? `<span class="muted">${me.n}번 도전${best ? ` · 가장 가까웠던 단어 <b>${esc(best.w)}</b> (${fmtRank(best.r)})` : ""}</span>`
       : `<span class="muted">함께해 주셔서 고마워요</span>`;
     root.innerHTML = `<div class="so-fx so-thanks" role="dialog" aria-label="${ok ? "정답" : "정답 공개"}">
@@ -392,9 +386,9 @@ export function mount(el, { db, fs, player, closed = false }) {
       <div class="emoji" style="font-size:3rem" aria-hidden="true">⏰</div>
       <p class="sp-big">H2맨틀 마감</p>
       <p style="margin:0">정답 단어는 <b style="color:var(--gold);font-size:1.8rem">${esc(answer)}</b></p>
-      ${solved() ? `<p style="margin:0">🎉 ${me.n}번 만에 맞혔어요</p>`
+      ${solved() ? `<p style="margin:0">🍀 내 행운번호 <b style="color:var(--gold)">${me.n}번</b></p>`
         : me?.n ? `<p class="muted" style="margin:0">${me.n}번 도전${best ? ` · 가장 가까웠던 단어 <b>${esc(best.w)}</b> (${fmtRank(best.r)})` : ""}</p>` : ""}
-      <p class="muted" style="margin:0">🏆 우승자는 큰 화면에서 발표해요</p>
+      <p class="muted" style="margin:0">🎰 행운번호 추첨은 큰 화면에서 해요</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center">
         ${solved() ? `<button class="btn" id="soAgain">감사 메시지 다시 보기</button>` : ""}
         <button class="btn" id="soDday2">🥂 송년회 안내</button>

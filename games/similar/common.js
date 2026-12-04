@@ -64,6 +64,16 @@ export const PARTY_TITLE = "2026 H2 CMP 송년회";
 export const SOLO_HINT_EVERY_MS = 60_000;
 export const SOLO_HINT_EVERY_N = 10;
 export const SOLO_HINTS = [500, 100, 30, 10].map((rank, i) => ({ afterMs: (i + 1) * SOLO_HINT_EVERY_MS, minN: (i + 1) * SOLO_HINT_EVERY_N, rank }));
+// 행운번호 추첨 (AG 요청 2026-12-04): 정답을 맞힌 사람은 그때까지의 시도 횟수 n 이 행운번호.
+// 송년회 때 운영 화면에서 맞힌 사람 중 한 명을 무작위로 뽑아 그 사람의 번호가 당첨 번호.
+// 같은 번호를 가진 사람 중 첫 추측부터 맞히기까지 걸린 시간이 가장 짧은 사람이 우승. 못 맞힌 사람은 추첨 제외 (AG 결정)
+export const luckyPool = solo => solo.filter(p => p.solvedAt != null && p.n > 0);
+export function luckyRows(solo, num) {
+  return luckyPool(solo).filter(p => p.n === num)
+    .sort((a, b) => (a.solvedMs ?? 1e15) - (b.solvedMs ?? 1e15) || (a.solvedAt ?? 0) - (b.solvedAt ?? 0))
+    .map((p, i) => ({ id: p.id, nick: p.nick, n: p.n, timeMs: p.solvedMs, rank: i + 1 }));
+}
+export const fmtDur = t => { const s = Math.round((t || 0) / 1000), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return h ? `${h}시간 ${m}분 ${s % 60}초` : `${m}분 ${s % 60}초`; };
 export const THANKS = ["올 한해", "당신의 빛나는", "[노고]에", "감사드립니다"];   // [ ] 안은 정답이라 따로 크게 강조
 export const PARTY_INFO = [                                                    // 카운트다운 화면 안내 (AG 2026-11-29)
   { icon: "📍", label: "장소", text: "오 리틀 이태리" },
