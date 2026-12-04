@@ -44,7 +44,7 @@ async function similarSteps(g) {
   const solve = C.solvePoints || (o => Math.max(50, 100 - 2 * o));
   const near = C.nearPoints || (b => (b <= 10 ? 30 : b <= 100 ? 20 : b <= 1000 ? 10 : 0));
   const p = similarPractice(P, TOP, C.norm, C.resolve);
-  const SH = C.SOLO_HINTS || [{ after: 20, rank: 100 }, { after: 40, rank: 50 }, { after: 60, rank: 10 }];
+  const SH = C.SOLO_HINTS || [500, 100, 30, 10].map((rank, i) => ({ afterMs: (i + 1) * 60_000, rank }));
   const openText = (() => { const d = new Date(Date.parse(C.SOLO_OPEN_AT || "2026-12-08T09:00:00+09:00") + 9 * 3600_000); const h = d.getUTCHours(); return `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일 ${h < 12 ? "오전" : "오후"} ${h % 12 || 12}시`; })();
   const row = (w, x) => similarRow(w, x, CUT);
   const table = rows => `<table class="tu-table"><thead><tr><th>추측</th><th>유사도</th><th>순위</th><th></th></tr></thead><tbody>${rows.join("")}</tbody></table>`;
@@ -56,8 +56,8 @@ async function similarSteps(g) {
       phone: li(["라운드 없이 단판, 시간 제한 없음", "정답 단어를 추리해서 맞히세요"]) },
     { title: "단어를 넣으면 이렇게 나와요", big: () => `<p class="tu-lead">정답 단어가 <b>?</b>일 때 예시</p>${table(ex)}${li(["<b>유사도</b>: 뜻이 가까울수록 높아요. 100이면 정답", `<b>순위</b>: 정답 단어와 가장 가까운 단어가 1위. ${CUT}위 밖이면 멀어요`, "<b>적은 횟수</b>로 맞힐수록 좋아요"])}`,
       phone: table(ex) + li(["유사도가 높을수록, 순위가 1에 가까울수록 정답에 가까워요"]) },
-    { title: "정답은 비밀로! 🤫", big: () => `${big("🤫")}${li(["<b>개인전</b>이에요. 정답이나 가까운 단어를 알려 주면 <b>내 수상 기회가 줄어요</b>", "맞혀도 비밀을 지켜 주세요", `막히면 힌트: 틀린 횟수가 ${SH.map(h => `<b>${h.after}번</b>`).join(", ")}이 되면 ${SH.map(h => `<b>${h.rank}위</b>`).join(", ")} 단어를 차례로 보여 줘요`])}`,
-      phone: li(["개인전이라 정답은 비밀로!", `틀린 횟수 ${SH.map(h => h.after).join("·")}번에 ${SH.map(h => h.rank).join("·")}위 힌트`]) },
+    { title: "정답은 비밀로! 🤫", big: () => `${big("🤫")}${li(["<b>개인전</b>이에요. 정답이나 가까운 단어를 알려 주면 <b>내 수상 기회가 줄어요</b>", "맞혀도 비밀을 지켜 주세요", `막히면 힌트: 첫 단어를 넣은 뒤 <b>1분마다</b> ${SH.map(h => `<b>${h.rank}위</b>`).join(", ")} 단어를 차례로 보여 줘요`])}`,
+      phone: li(["개인전이라 정답은 비밀로!", `1분마다 ${SH.map(h => h.rank).join("·")}위 힌트`]) },
     { title: "우승", big: () => `${big("🏆")}${li(["<b>가장 적은 횟수</b>로 맞힌 사람이 우승", "횟수가 같으면 첫 추측부터 맞힐 때까지 걸린 시간이 짧은 사람"])}`,
       phone: li(["가장 적은 횟수로 맞힌 사람이 우승", "같으면 더 빨리 맞힌 사람"]) },
     { title: "연습 라운드", practice: { id: "similar", phase: "play" },

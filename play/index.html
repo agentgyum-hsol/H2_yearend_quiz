@@ -196,12 +196,11 @@ async function route() {
   if (!player) { unmountGame(); show("join"); setTimeout(() => $("nick").focus(), 50); return; }
   if (currentGame === undefined) return;
   // 송년회가 시작됐고 진행자가 연 게임이 없으면 대기 화면 (H2맨틀 마감)
-  if (!currentGame && partyStarted && SOLO_CLOSES_AT_PARTY) {
-    unmountGame(); $("waitTitle").textContent = "송년회가 시작됐어요 🎉"; show("wait"); return;
-  }
+  // 송년회가 시작됐고 진행자가 연 게임이 없으면 H2맨틀 마감: 정답 공개와 감사 메시지 → 카운트다운 (AG 2026-12-04)
+  const closed = !currentGame && partyStarted && SOLO_CLOSES_AT_PARTY;
   $("waitTitle").textContent = `${player.nick}님, 입장 완료!`;
   // 진행자가 연 게임이 없으면 H2맨틀 자율 참여 화면 (행사 당일 09:00 전에는 열리는 시각 안내)
-  const want = currentGame || "similar/solo";
+  const want = currentGame || (closed ? "similar/solo:closed" : "similar/solo");
   if (mountedId === want) { show("game"); return; }
   unmountGame();
   mountedId = want;
@@ -210,7 +209,7 @@ async function route() {
     const file = currentGame ? `${currentGame}/play.js` : "similar/solo.js";
     const mod = await import(`../games/${file}?v=${Date.now().toString(36)}`);
     if (mountedId !== want) return;
-    unmount = mod.mount($("game"), { db, fs, gameId: currentGame || "similar", eventId: EVENT_ID, player, mock }) || null;
+    unmount = mod.mount($("game"), { db, fs, gameId: currentGame || "similar", eventId: EVENT_ID, player, mock, closed }) || null;
   } catch (e) {
     console.error(e);
     $("game").innerHTML = `<div class="center"><h1>잠시만요</h1><p class="muted">게임을 불러오지 못했어요. 화면을 새로고침해 주세요.</p></div>`;
