@@ -1,6 +1,6 @@
 // H2맨틀 운영자 화면 (프로젝터용). 정답 단어를 갖고 있고, 참가자 추측을 채점합니다.
 import { ROOM, GAME_ID, TITLE, ROUNDS, FEED_TOP, FEED_RECENT, FEED_EVERY_MS, DURATION_MS, EXTEND_MS, GRACE_MS, HINT_RANKS,
-  solvePoints, nearPoints, luckyPool, luckyRows, fmtDur, SOLO_OPEN_AT, soloOpen, setSoloForceOpen, loadStyle, esc, norm, fmtSim, fmtRank, hintFlash, feedBoard, ranked } from "./common.js";
+  solvePoints, nearPoints, luckyPool, luckyRows, drawNumber, DRAW_MIN, DRAW_MAX, fmtClock, SOLO_OPEN_AT, soloOpen, setSoloForceOpen, loadStyle, esc, norm, fmtSim, fmtRank, hintFlash, feedBoard, ranked } from "./common.js";
 import { loadEngine, SUGGEST, PARTY_ANSWERS } from "./engine.js";
 import { ms } from "../../shared/db.js";
 import { GAMES } from "../../shared/games.js";
@@ -17,9 +17,9 @@ function loadAnswers() {
 }
 function saveAnswers(a) { try { localStorage.setItem(ANS_KEY, JSON.stringify(a)); } catch {} }
 
-// 송년회 시작(H2맨틀 마감) 때 운영 화면을 행운번호 추첨 화면으로 (AG 요청 2026-12-04). 기록은 그대로 둠
+// 송년회 시작(H2맨틀 마감) 때 10~100 사이 번호를 바로 추첨하고 운영 화면을 추첨 결과로 (AG 요청 2026-12-04). 기록은 그대로 둠
 export async function finalizeSolo(db, fs) {
-  await fs.setDoc(fs.doc(db, ...ROOM), { phase: "final", finalStep: 0, draw: null }, { merge: true });
+  await fs.setDoc(fs.doc(db, ...ROOM), { phase: "final", finalStep: 0, draw: { num: drawNumber(), at: Date.now() } }, { merge: true });
 }
 // 송년회 시작 전으로 되돌리면 추첨 화면도 자율 참여 현황으로 (기록은 그대로)
 export async function reopenSolo(db, fs) {
@@ -273,12 +273,10 @@ export function mount(el, { db, fs }) {
   // ── 행운번호 추첨 ──
   const SPIN_MS = 3000;
   async function drawLucky() {
-    const pool = luckyPool(solo);
-    if (!pool.length || winners[GAME_ID]) return;
-    const num = pool[Math.floor(Math.random() * pool.length)].n;   // 맞힌 사람 한 명을 무작위로 → 그 사람의 번호
-    await fs.updateDoc(roomRef, { draw: { num, at: Date.now() } });
+    if (winners[GAME_ID]) return;
+    await fs.updateDoc(roomRef, { draw: { num: drawNumber(), at: Date.now() } });
   }
-  // 당첨 번호를 가진 사람 (빨리 맞힌 순). 다른 게임 우승자는 건너뜀
+  // 당첨 번호와 가까운 순 → 빨리 맞힌 순. 다른 게임 우승자는 건너뜀
   function drawPick() {
     if (!room?.draw) return null;
     const rows = luckyRows(solo, room.draw.num);
@@ -359,7 +357,7 @@ export function mount(el, { db, fs }) {
       // 시간 제한 있는 라운드 진행(예비)은 뺌: 자율 참여만 (AG 요청 2026-12-04). 예정 시각 전 리허설은 '지금 열기'
       $("shCtl").innerHTML = `${forced ? `<button class="btn" data-act="openLater">예정 시각(오전 9시)으로 되돌리기</button>`
           : soloOpen() ? "" : `<button class="btn primary" data-act="openNow">🔓 지금 열기 (리허설)</button>`}
-        <button class="btn" data-act="soloFinal">행운번호 추첨 화면으로</button>${resetBtn()}`;
+        <button class="btn" data-act="soloFinal">행운번호 추첨 (H2맨틀 마감 없이)</button>${resetBtn()}`;
     }
 
     else if (room.phase === "round") {
@@ -408,43 +406,45 @@ export function mount(el, { db, fs }) {
     }
 
     else if (room.phase === "final") {
-      // 행운번호 추첨 (AG 요청 2026-12-04): 맞힌 사람 중 한 명을 무작위로 뽑아 그 번호가 당첨. 같은 번호 중 가장 빨리 맞힌 사람이 우승
+      // 행운번호 추첨 (AG 요청 2026-12-04): '송년회 시작하기' 때 10~100 사이 번호를 뽑음.
+      // 같은 번호가 없으면 가장 가까운 번호, 여럿이면 걸린 시간이 짧은 사람이 우승
       const pool = luckyPool(solo);
-      const nums = [...new Set(pool.map(p => p.n))].sort((x, y) => x - y);
       const d = room.draw;
       const spin = d && Date.now() - d.at < SPIN_MS;
       $("shMeta").innerHTML = `<span class="pill">행운번호 추첨</span><span class="pill">성공 ${pool.length}명</span>`;
-      const balls = nums.map(n => `<span class="sh-ball ${d && !spin && n === d.num ? "on" : ""}">${n}</span>`).join("");
       let body = "";
-      if (!pool.length) body = `<p class="sh-note">맞힌 사람이 없어서 추첨할 번호가 없어요</p>`;
-      else if (!d) body = `<p class="muted" style="margin:0">맞힌 사람은 시도 횟수가 행운번호예요. 같은 번호면 더 빨리 맞힌 사람이 우승!</p><div class="sh-balls">${balls}</div>`;
-      else if (spin) body = `<div class="sh-lucky spin" id="shSpin">${nums[0]}</div>`;
+      if (!d) body = `<p class="muted" style="margin:0">${DRAW_MIN}~${DRAW_MAX} 사이 번호를 뽑아요. 같은 번호가 없으면 가장 가까운 번호, 여럿이면 더 일찍 맞힌 사람이 우승!</p>`;
+      else if (spin) body = `<div class="sh-lucky spin" id="shSpin">${DRAW_MIN}</div>`;
+      else if (!pool.length) body = `<div class="sh-lucky">🍀 ${d.num}<small>번</small></div><p class="sh-note">맞힌 사람이 없어서 우승자가 없어요</p>`;
       else {
         const p = drawPick();
-        const rows = p.rows.map(x => {
+        const best = p.rows[0].gap;
+        const near = p.rows.filter(x => x.gap === best || (p.winner && x.id === p.winner.id));   // 가장 가까운 사람들 (+ 건너뛰어 내려간 우승자)
+        const rows = near.map(x => {
           const o = otherGameTitle(winners, x.id, GAME_ID, TITLES);
-          return `<div class="sh-final-row on ${p.winner && x.id === p.winner.id ? "first" : ""} ${o ? "skip" : ""}"><span class="r">${x.rank}</span>
-            <span class="n"><span class="nn">${esc(x.nick)}</span>${o ? ` <small>${esc(o)} 우승</small>` : ""}</span><span class="s mono">${fmtDur(x.timeMs)}</span></div>`;
+          return `<div class="sh-final-row on ${p.winner && x.id === p.winner.id ? "first" : ""} ${o ? "skip" : ""}"><span class="r">🍀${x.n}</span>
+            <span class="n"><span class="nn">${esc(x.nick)}</span>${o ? ` <small>${esc(o)} 우승</small>` : ""}</span><span class="s mono">${fmtClock(x.at)} 정답</span></div>`;
         }).join("");
         const confirmed = winners[GAME_ID];
+        const w = p.winner;
         body = `<div class="sh-lucky">🍀 ${d.num}<small>번</small></div>
           ${confirmed ? `<div class="sh-champ"><span class="emoji" aria-hidden="true">👑</span><span class="nm">${esc(confirmed.nick)}</span><span class="sc">H2맨틀 우승자</span></div>`
-            : p.winner ? `<p class="sh-note" style="font-size:1.1rem">행운번호 ${d.num}번 ${p.rows.length}명 중 가장 빨리 맞힌 <b style="color:var(--gold)">${esc(p.winner.nick)}</b> 님!</p>`
-            : `<p class="sh-note">이 번호의 당첨자가 모두 다른 게임 우승자예요. 다시 추첨해 주세요.</p>`}
+            : w ? `<p class="sh-note" style="font-size:1.1rem">${w.gap ? `${d.num}번은 없어서 가장 가까운 ${w.n}번` : `${d.num}번 일치`}${near.length > 1 ? `, ${near.length}명 중 가장 일찍 맞힌` : ""} <b style="color:var(--gold)">${esc(w.nick)}</b> 님!</p>`
+            : `<p class="sh-note">맞힌 사람이 모두 다른 게임 우승자예요. 다시 추첨해 주세요.</p>`}
           <div class="sh-final">${rows}</div>`;
       }
       $("shStage").innerHTML = `<h1 class="sh-title" style="font-size:clamp(2rem,5vw,3.6rem)">H2맨틀 <span>행운번호 추첨</span></h1>${body}`;
       const confirmed = winners[GAME_ID];
-      $("shCtl").innerHTML = !pool.length ? resetBtn()
-        : !d ? `<button class="btn primary" data-act="draw">🎰 행운번호 추첨 <kbd>Enter</kbd></button>${resetBtn()}`
-        : spin ? ""
+      const pk = d && !spin ? drawPick() : null;
+      $("shCtl").innerHTML = spin ? ""
+        : !d ? `<button class="btn primary" data-act="draw">🎰 행운번호 추첨</button>${resetBtn()}`
         : confirmed ? `<button class="btn" data-act="unconfirm">우승 확정 취소</button>${resetBtn()}`
-        : `${drawPick().winner ? `<button class="btn primary" data-act="confirm">${esc(drawPick().winner.nick)} 님 우승 확정</button>` : ""}<button class="btn" data-act="draw">다시 추첨</button>${resetBtn()}`;
+        : `${pk?.winner ? `<button class="btn primary" data-act="confirm">${esc(pk.winner.nick)} 님 우승 확정</button>` : ""}<button class="btn" data-act="draw">다시 추첨</button>${resetBtn()}`;
       if (spin) {
         tick = setInterval(() => {
           const e = $("shSpin");
           if (Date.now() - d.at >= SPIN_MS) { clearInterval(tick); tick = null; render(); return; }
-          if (e) e.textContent = nums[Math.floor(Math.random() * nums.length)];
+          if (e) e.textContent = drawNumber();
         }, 70);
       }
     }
@@ -526,7 +526,7 @@ export function mount(el, { db, fs }) {
     if (e.target.tagName === "INPUT" || !room) return;
     if (e.key === "Enter") {
       e.preventDefault();
-      act({ round: "reveal", reveal: "next", final: room.draw ? "" : "draw" }[room.phase] || "");
+      act({ round: "reveal", reveal: "next" }[room.phase] || "");
     } else if ((e.key === "h" || e.key === "H" || e.key === "ㅗ") && room.phase === "round") act("hint");
   }
   document.addEventListener("keydown", onKey);

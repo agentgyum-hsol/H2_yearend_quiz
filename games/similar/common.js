@@ -64,14 +64,22 @@ export const PARTY_TITLE = "2026 H2 CMP 송년회";
 export const SOLO_HINT_EVERY_MS = 60_000;
 export const SOLO_HINT_EVERY_N = 10;
 export const SOLO_HINTS = [500, 100, 30, 10].map((rank, i) => ({ afterMs: (i + 1) * SOLO_HINT_EVERY_MS, minN: (i + 1) * SOLO_HINT_EVERY_N, rank }));
-// 행운번호 추첨 (AG 요청 2026-12-04): 정답을 맞힌 사람은 그때까지의 시도 횟수 n 이 행운번호.
-// 송년회 때 운영 화면에서 맞힌 사람 중 한 명을 무작위로 뽑아 그 사람의 번호가 당첨 번호.
-// 같은 번호를 가진 사람 중 첫 추측부터 맞히기까지 걸린 시간이 가장 짧은 사람이 우승. 못 맞힌 사람은 추첨 제외 (AG 결정)
+// 행운번호 추첨 (AG 요청 2026-12-04): 정답을 맞힌 사람은 그때까지의 시도 횟수 n 이 행운번호. 못 맞힌 사람은 추첨 제외 (AG 결정)
+// '송년회 시작하기'를 누르면 DRAW_MIN~DRAW_MAX 사이 숫자 하나를 무작위로 뽑음. 그 번호를 가진 사람이 없으면 가장 가까운 번호,
+// 가까운 사람이 여럿이면 걸린 시간이 짧은 사람이 우승. 걸린 시간 = 오전 9시(SOLO_OPEN_AT)부터 맞힌 시각까지 (AG 결정 2026-12-04),
+// 즉 더 일찍 맞힌 사람. 리허설('지금 열기')에선 9시 전이라 음수지만 순서는 그대로
+export const DRAW_MIN = 10, DRAW_MAX = 100;
+export const drawNumber = () => DRAW_MIN + Math.floor(Math.random() * (DRAW_MAX - DRAW_MIN + 1));
+export const luckyTime = p => (p.solvedAt != null ? p.solvedAt - Date.parse(SOLO_OPEN_AT) : 1e15);
+// 맞힌 시각 (한국 시간 HH:MM:SS)
+export const fmtClock = t => { const d = new Date(t + 9 * 3600_000); return [d.getUTCHours(), d.getUTCMinutes(), d.getUTCSeconds()].map(x => String(x).padStart(2, "0")).join(":"); };
 export const luckyPool = solo => solo.filter(p => p.solvedAt != null && p.n > 0);
+// 당첨 번호와 가까운 순 → 걸린 시간 짧은 순. rank 는 모두 다르게 (pickWinner 가 동점으로 보지 않게)
 export function luckyRows(solo, num) {
-  return luckyPool(solo).filter(p => p.n === num)
-    .sort((a, b) => (a.solvedMs ?? 1e15) - (b.solvedMs ?? 1e15) || (a.solvedAt ?? 0) - (b.solvedAt ?? 0))
-    .map((p, i) => ({ id: p.id, nick: p.nick, n: p.n, timeMs: p.solvedMs, rank: i + 1 }));
+  return luckyPool(solo)
+    .map(p => ({ id: p.id, nick: p.nick, n: p.n, timeMs: luckyTime(p), gap: Math.abs(p.n - num), at: p.solvedAt ?? 0 }))
+    .sort((a, b) => a.gap - b.gap || a.timeMs - b.timeMs || a.at - b.at)
+    .map((p, i) => ({ ...p, rank: i + 1 }));
 }
 export const fmtDur = t => { const s = Math.round((t || 0) / 1000), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return h ? `${h}시간 ${m}분 ${s % 60}초` : `${m}분 ${s % 60}초`; };
 export const THANKS = ["올 한해", "당신의 빛나는", "[노고]에", "감사드립니다"];   // [ ] 안은 정답이라 따로 크게 강조

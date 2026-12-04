@@ -4,7 +4,7 @@
 // 정답을 맞히면 감사 메시지 → '다음'을 누르면 송년회 카운트다운.
 // 송년회가 시작돼 마감되면(closed) 정답 단어와 내 기록만 보여 줌. 감사 메시지는 맞혔을 때만 (AG 2026-12-04).
 import { ROOM, RANK_CUTOFF, MIN_GAP_MS, SOLO_OPEN_AT, PARTY_AT, PARTY_TITLE, THANKS, PARTY_INFO, SOLO_HINTS, SOLO_HINT_EVERY_MS, SOLO_HINT_EVERY_N, hintFlash,
-  loadStyle, loadWords, esc, norm, resolve, fmtSim, fmtRank, bar, calibrate, now, soloOpen, TOP_SIM_MIN, syncClock } from "./common.js";
+  loadStyle, loadWords, esc, norm, resolve, fmtSim, fmtRank, bar, calibrate, now, soloOpen, TOP_SIM_MIN, syncClock, DRAW_MIN, DRAW_MAX } from "./common.js";
 import * as PRACTICE from "../../shared/tutorial/similar-practice.js";
 import { similarPractice } from "../../shared/tutorial/content.js";
 
@@ -86,15 +86,9 @@ export function mount(el, { db, fs, player, closed = false }) {
     if (!me || !d || (d.n || 0) >= (me.n || 0)) me = d;
     loaded = true; render();
   }));
-  // 맞힌 사람 수: 맞힌 사람 문서만 구독. 순위·등수는 보여 주지 않음 (AG 요청 2026-12-04: 행운번호 추첨)
-  let solvers = [];
-  unsubs.push(fs.onSnapshot(fs.query(fs.collection(db, ...ROOM, "solo"), fs.where("solvedAt", ">", 0)), s => {
-    solvers = s.docs.map(d => ({ id: d.id, n: d.data().n, t: d.data().solvedMs ?? 0, at: d.data().solvedAt }));
-    updateRank();
-  }, e => console.warn("solo rank", e)));
+  // 순위·인원은 보여 주지 않고 내 행운번호만 (AG 요청 2026-12-04)
   function updateRank() {
-    const total = solvers.length + (solved() && !solvers.some(x => x.id === player.id) ? 1 : 0);
-    root.querySelectorAll("[data-rank]").forEach(e => { e.innerHTML = solved() ? `🍀 행운번호 <b>${me.n}번</b> <small>· 지금까지 ${total}명 성공</small>` : ""; });
+    root.querySelectorAll("[data-rank]").forEach(e => { e.innerHTML = solved() ? `🍀 내 행운번호 <b>${me.n}번</b>` : ""; });   // 순위·인원은 안 보여 줌 (AG 2026-12-04)
   }
   tick = setInterval(() => {
     if (state() !== drawn) render();
@@ -166,7 +160,8 @@ export function mount(el, { db, fs, player, closed = false }) {
         <li>맞힌 뒤에도 비밀을 지켜 주세요</li></ul>` },
     { t: "우승은?", e: "🏆", h: () => `<ul class="rules">
         <li>정답을 맞히면 그때까지의 <b>시도 횟수</b>가 내 <b>🍀 행운번호</b>예요 (17번 만에 맞히면 17번)</li>
-        <li>송년회 때 행운번호를 <b>추첨</b>해요. 같은 번호가 여럿이면 <b>더 빨리</b> 맞힌 사람이 우승</li>
+        <li>송년회가 시작되면 <b>${DRAW_MIN}~${DRAW_MAX}</b> 사이 번호를 추첨해요. 같은 번호가 없으면 <b>가장 가까운 번호</b></li>
+        <li>여럿이면 오전 9시부터 <b>더 일찍</b> 맞힌 사람이 우승</li>
         <li>못 맞히면 행운번호가 없어요. 송년회가 시작되면 마감돼요</li></ul>` },
   ];
   function renderIntro() {
@@ -361,7 +356,7 @@ export function mount(el, { db, fs, player, closed = false }) {
     const ok = solved();
     const badge = ok ? `🎉 정답! <b>${esc(me?.list?.at(-1)?.w || tbl?.answer || "")}</b>` : `⏰ H2맨틀 마감 · 정답 공개`;
     const best = me?.best;
-    const stat = ok ? `<span class="so-rank" data-rank></span><span class="muted">${fmtTime(me?.solvedMs)} 만에 맞혔어요</span>`
+    const stat = ok ? `<span class="so-rank" data-rank></span>`
       : me?.n ? `<span class="muted">${me.n}번 도전${best ? ` · 가장 가까웠던 단어 <b>${esc(best.w)}</b> (${fmtRank(best.r)})` : ""}</span>`
       : `<span class="muted">함께해 주셔서 고마워요</span>`;
     root.innerHTML = `<div class="so-fx so-thanks" role="dialog" aria-label="${ok ? "정답" : "정답 공개"}">
