@@ -58,19 +58,39 @@ export function calibrate(sorted) {
 export const SOLO_OPEN_AT = "2026-12-08T09:00:00+09:00";   // 자율 참여 시작
 export const PARTY_AT = "2026-12-08T13:30:00+09:00";       // 송년회 시작 (카운트다운 목표)
 export const PARTY_TITLE = "2026 H2 CMP 송년회";
-// 자율 참여 힌트: 첫 추측부터 1분마다 500위 → 100위 → 30위 → 10위 단어를 자동으로 보여 줌 (AG 2026-12-04)
+// 자율 참여 힌트: 첫 추측부터 1분마다, 그리고 추측을 10번마다 넣어야 500위 → 100위 → 30위 → 10위 단어가 열림 (AG 2026-12-04)
+// 시간과 횟수 둘 다 채워야 열려서 기다리기만 해서는 힌트를 못 받음 (적은 횟수 순위라 기다리기 꼼수 막기)
 // 그 순위 단어를 이미 넣었으면 바로 위 순위(499위, 498위 …)에서 아직 안 넣은 단어로 대체
 export const SOLO_HINT_EVERY_MS = 60_000;
-export const SOLO_HINTS = [500, 100, 30, 10].map((rank, i) => ({ afterMs: (i + 1) * SOLO_HINT_EVERY_MS, rank }));
+export const SOLO_HINT_EVERY_N = 10;
+export const SOLO_HINTS = [500, 100, 30, 10].map((rank, i) => ({ afterMs: (i + 1) * SOLO_HINT_EVERY_MS, minN: (i + 1) * SOLO_HINT_EVERY_N, rank }));
 export const THANKS = ["올 한해", "당신의 빛나는", "[노고]에", "감사드립니다"];   // [ ] 안은 정답이라 따로 크게 강조
 export const PARTY_INFO = [                                                    // 카운트다운 화면 안내 (AG 2026-11-29)
   { icon: "📍", label: "장소", text: "오 리틀 이태리" },
   { icon: "👔", label: "드레스코드", text: "블랙, 브라운, 베이지", swatches: ["#111111", "#6b4226", "#d9c3a0"] },
 ];
-// 시험용: 주소에 ?solo=1 이면 시간과 상관없이 열림, ?at=2026-12-08T13:29:50 이면 그 시각인 것처럼 시계를 맞춤
-const qs = new URLSearchParams(typeof location === "object" ? location.search : "");
+// 시험용 (모의 DB ?mock=1 일 때만): ?solo=1 이면 시간과 상관없이 열림, ?at=2026-12-08T13:29:50 이면 그 시각인 것처럼 시계를 맞춤.
+// 실제 행사 주소에서는 무시해서 미리 풀거나 시계를 돌리는 꼼수를 막음 (AG 2026-12-04)
+const qs0 = new URLSearchParams(typeof location === "object" ? location.search : "");
+const qs = qs0.has("mock") ? qs0 : new URLSearchParams();
 const clockOffset = (() => { const t = Date.parse(qs.get("at") || ""); return isNaN(t) ? 0 : t - Date.now(); })();
-export const now = () => Date.now() + clockOffset;
+// 시각은 서버 시계 기준: 휴대폰 시간을 바꿔도 힌트·걸린 시간·열리는 시각이 그대로 (syncClock 뒤부터).
+// 서버 시각 한 번 + 그 뒤로는 휴대폰 시계가 아니라 performance.now()(되돌릴 수 없는 경과 시간)로 셈
+let srv = null;
+export const now = () => (srv ? srv.t0 + (performance.now() - srv.p0) : Date.now()) + clockOffset;
+export const clockSynced = () => !!srv;
+export async function syncClock(db, fs, id) {
+  try {
+    const ref = fs.doc(db, ...ROOM, "clock", id);
+    const p0 = performance.now();
+    await fs.setDoc(ref, { t: fs.serverTimestamp() });
+    const s = await fs.getDoc(ref);
+    const p1 = performance.now();
+    const t = s.exists() ? s.data().t : null;
+    const ms = typeof t === "number" ? t : t?.toMillis?.();
+    if (ms) srv = { t0: ms, p0: (p0 + p1) / 2 };
+  } catch (e) { console.warn("서버 시각을 받지 못했어요", e); }
+}
 // 리허설: 운영 화면의 '지금 열기'를 누르면 rooms/current.soloOpenNow = true 로 모든 폰에서 바로 열림 (AG 요청 2026-12-04)
 let forceOpen = false;
 export const setSoloForceOpen = v => { forceOpen = !!v; };
