@@ -3,7 +3,7 @@
 // 내 기록은 rooms/similar/solo/{pid} 에 남겨 다른 휴대폰에서 이어 하거나 운영 화면이 순위를 볼 수 있게 합니다.
 // 정답을 맞히면 감사 메시지 → '다음'을 누르면 송년회 카운트다운.
 // 송년회가 시작돼 마감되면(closed) 정답 단어와 내 기록만 보여 줌. 감사 메시지는 맞혔을 때만 (AG 2026-12-04).
-import { ROOM, RANK_CUTOFF, MIN_GAP_MS, SOLO_OPEN_AT, PARTY_AT, PARTY_TITLE, THANKS, PARTY_INFO, SOLO_HINTS, SOLO_HINT_EVERY_MS, hintFlash,
+import { ROOM, RANK_CUTOFF, MIN_GAP_MS, SOLO_OPEN_AT, PARTY_AT, PARTY_TITLE, THANKS, PARTY_INFO, SOLO_HINTS, SOLO_HINT_EVERY_MS, SOLO_HINT_EVERY_N, hintFlash,
   loadStyle, loadWords, esc, norm, resolve, fmtSim, fmtRank, bar, calibrate, now, soloOpen, TOP_SIM_MIN, syncClock } from "./common.js";
 import * as PRACTICE from "../../shared/tutorial/similar-practice.js";
 import { similarPractice } from "../../shared/tutorial/content.js";
@@ -162,7 +162,8 @@ export function mount(el, { db, fs, player, closed = false }) {
           : pShow ? `<p style="margin:0">연습 정답은 <b style="color:var(--gold)">${esc(prac.word)}</b> 였어요</p>`
           : pTries.length >= 3 ? `<button class="btn" id="soPShow" type="button">연습 정답 보기</button>` : ""}`; } },
     { t: "막히면 힌트", e: "💡", h: () => `<ul class="rules">
-        <li>첫 단어를 넣은 뒤 <b>${HINT_MIN}분마다</b> 힌트가 자동으로 열려요</li>
+        <li>첫 단어를 넣은 뒤 <b>${HINT_MIN}분</b>이 지나고 <b>${SOLO_HINT_EVERY_N}번</b> 넘게 추측할 때마다 힌트가 하나씩 열려요</li>
+        <li>기다리기만 해서는 안 열려요. 시간과 횟수 둘 다 채워야 해요</li>
         <li>정답과 ${SOLO_HINTS.map(h => `<b>${h.rank}위</b>`).join(", ")} 단어를 차례로 보여 줘요</li>
         <li>그 단어를 이미 넣었다면 바로 위 순위의 다른 단어를 보여 줘요</li>
         <li>목록에 없는 단어, 이미 넣은 단어, 힌트 단어는 횟수에 안 들어가요</li></ul>` },
@@ -232,7 +233,7 @@ export function mount(el, { db, fs, player, closed = false }) {
         <li>진행자 없이 각자 편할 때 풀면 돼요</li>
         <li>정답 단어 하나를 맞히는 게임이에요. 아무 단어나 넣으면 얼마나 가까운지 <b>유사도</b>와 <b>순위</b>가 나와요</li>
         <li><b>적은 횟수</b>로 맞힐수록 높은 순위예요. 시간 제한은 없어요</li>
-        <li>첫 단어를 넣은 뒤 ${HINT_MIN}분마다 ${SOLO_HINTS.map(h => h.rank).join(", ")}위 단어를 힌트로 보여 줘요</li>
+        <li>첫 단어부터 ${HINT_MIN}분·${SOLO_HINT_EVERY_N}번마다 ${SOLO_HINTS.map(h => h.rank).join(", ")}위 단어를 힌트로 보여 줘요 (시간과 횟수 둘 다 채워야 열려요)</li>
         <li>개인전이에요. 정답은 <b>비밀</b>로! 알려 주면 내 수상 기회가 줄어요 🤫</li>
         <li>진행자가 다른 게임을 시작하면 화면이 자동으로 바뀝니다</li>
       </ul>
@@ -302,12 +303,13 @@ export function mount(el, { db, fs, player, closed = false }) {
     if (!tbl || me?.firstAt == null) return [];
     const el = (solved() ? me.solvedAt : now()) - me.firstAt;
     const guessed = new Set((me.list || []).map(x => x.w)), used = new Set();
+    const n = (me.list || []).length;
     const out = [];
     for (const h of SOLO_HINTS) {
-      if (el < h.afterMs) break;
+      if (el < h.afterMs || n < h.minN) break;
       for (let r = h.rank; r >= 1; r--) {
         const x = tbl.at(r);
-        if (x && !guessed.has(x.w) && !used.has(x.w)) { used.add(x.w); out.push({ ...x, want: h.rank, at: me.firstAt + h.afterMs }); break; }
+        if (x && !guessed.has(x.w) && !used.has(x.w)) { used.add(x.w); out.push({ ...x, want: h.rank }); break; }
       }
     }
     return out;
@@ -316,11 +318,13 @@ export function mount(el, { db, fs, player, closed = false }) {
   function renderHints() {
     const box = root.querySelector("#soHints"); if (!box || !tbl) return;
     const open = hintWords();
-    const next = me?.firstAt == null ? SOLO_HINTS[0] : SOLO_HINTS.find(h => now() - me.firstAt < h.afterMs);
+    const next = SOLO_HINTS[open.length];
+    const n = (me?.list || []).length;
     const left = next && me?.firstAt != null ? Math.max(0, Math.ceil((me.firstAt + next.afterMs - now()) / 1000)) : null;
+    const need = [left ? `${Math.floor(left / 60)}:${pad(left % 60)} 뒤` : "", next && n < next.minN ? `${next.minN - n}번 더 추측하면` : ""].filter(Boolean).join(", ");
     const tail = !next || solved() ? ""
-      : left == null ? `첫 단어를 넣으면 ${HINT_MIN}분마다 힌트가 열려요`
-      : `${Math.floor(left / 60)}:${pad(left % 60)} 뒤 ${next.rank}위 힌트`;
+      : left == null ? `첫 단어부터 ${HINT_MIN}분·${SOLO_HINT_EVERY_N}번마다 힌트가 열려요`
+      : `${need} ${next.rank}위 힌트`;
     const key = open.map(h => h.w).join() + "|" + tail;
     if (key === hintsKey && box.childElementCount + box.textContent.length) return;
     hintsKey = key;
