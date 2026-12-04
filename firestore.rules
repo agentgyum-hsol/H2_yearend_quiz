@@ -59,13 +59,25 @@ service cloud.firestore {
         && request.resource.data.word is string && request.resource.data.word.size() <= 20;
       allow delete: if signedIn();
     }
+    // H2맨틀 자율 참여 기록: 그 참가자를 지금 쓰는 사람만 씀. 추측 횟수 n 은 목록 길이와 같고, 한 번에 하나씩만 늘어남
+    // (AG 2026-12-04: 남의 기록을 고치거나 '1번 만에 맞힘'으로 건너뛰는 것 막기). 지우기는 운영 화면의 초기화용
+    match /rooms/similar/solo/{pid} {
+      allow read: if signedIn();
+      allow create: if signedIn() && ownsPlayer(pid)
+        && request.resource.data.list is list && request.resource.data.n == request.resource.data.list.size()
+        && request.resource.data.n <= 1;
+      allow update: if signedIn() && ownsPlayer(pid)
+        && request.resource.data.list is list && request.resource.data.n == request.resource.data.list.size()
+        && request.resource.data.n <= resource.data.n + 1;
+      allow delete: if signedIn();
+    }
     // 그 밖의 게임 상태 (운영자 화면이 씀)
     match /rooms/{room} {
       allow read, write: if signedIn();
     }
     match /rooms/{room}/{sub}/{docId} {
       allow read: if signedIn();
-      allow write: if signedIn() && !(room == "emoji" && sub == "answers") && !(room == "similar" && sub == "guesses");
+      allow write: if signedIn() && !(room == "emoji" && sub == "answers") && !(room == "similar" && (sub == "guesses" || sub == "solo"));
     }
   }
 }

@@ -4,7 +4,7 @@
 // 정답을 맞히면 감사 메시지 → '다음'을 누르면 송년회 카운트다운.
 // 송년회가 시작돼 마감되면(closed) 정답 단어와 내 기록만 보여 줌. 감사 메시지는 맞혔을 때만 (AG 2026-12-04).
 import { ROOM, RANK_CUTOFF, MIN_GAP_MS, SOLO_OPEN_AT, PARTY_AT, PARTY_TITLE, THANKS, PARTY_INFO, SOLO_HINTS, SOLO_HINT_EVERY_MS, hintFlash,
-  loadStyle, loadWords, esc, norm, resolve, fmtSim, fmtRank, bar, calibrate, now, soloOpen, TOP_SIM_MIN } from "./common.js";
+  loadStyle, loadWords, esc, norm, resolve, fmtSim, fmtRank, bar, calibrate, now, soloOpen, TOP_SIM_MIN, syncClock } from "./common.js";
 import * as PRACTICE from "../../shared/tutorial/similar-practice.js";
 import { similarPractice } from "../../shared/tutorial/content.js";
 
@@ -78,6 +78,8 @@ export function mount(el, { db, fs, player, closed = false }) {
   const root = el.querySelector("#so");
 
   loadTable().then(t => { tbl = t; render(); }, e => { tblErr = e.message; render(); });
+  let synced = false;
+  syncClock(db, fs, player.id).finally(() => { synced = true; drawnKey = null; render(); });
   unsubs.push(fs.onSnapshot(meRef, s => {
     const d = s.exists() ? s.data() : null;
     // 내가 방금 쓴 것보다 오래된 값이 늦게 오면 무시
@@ -118,7 +120,7 @@ export function mount(el, { db, fs, player, closed = false }) {
 
   function render() {
     const st = state();
-    const key = st === "play" ? `play:${!!tbl}:${loaded}:${!!tblErr}` : st === "intro" ? `intro:${page}` : st;
+    const key = st === "play" ? `play:${!!tbl}:${loaded}:${!!tblErr}:${synced}` : st === "intro" ? `intro:${page}` : st;
     if (key === drawnKey && st === "play") { renderList(); return; }
     if (key === drawnKey && st !== "pre") return;
     if (drawn === "thanks" || drawn === "landing") stopFx();
@@ -241,7 +243,7 @@ export function mount(el, { db, fs, player, closed = false }) {
 
   // ── 게임 ──
   function renderPlay() {
-    const ready = tbl && loaded;
+    const ready = tbl && loaded && synced;
     root.innerHTML = `
       <div class="sp-meta"><span class="pill">H2맨틀 · 자율 참여</span><button class="so-dday" id="soIntro" type="button">📖 설명</button><button class="so-dday" id="soDday" type="button" aria-label="송년회 카운트다운 보기"></button></div>
       <ul class="rules so-rules"><li>정답 단어를 맞혀 보세요. <b>적은 횟수</b>로 맞힐수록 높은 순위</li><li>유사도가 높은 단어를 따라가세요 (1위 단어가 90점쯤)</li><li>정답은 비밀로! 🤫</li></ul>
