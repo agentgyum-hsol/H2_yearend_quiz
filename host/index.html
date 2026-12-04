@@ -411,14 +411,16 @@ $("resume").addEventListener("keydown", e => { if (e.key === "Escape") $("resume
 
 // 화면에 띄울 게임: 진행자가 연 게임(rooms/current)이 있으면 그 게임, 없으면 이 화면에서만 여는 보기(localView).
 // 운영 화면을 처음 열면 H2맨틀 자율 참여 현황이 바로 보입니다 (AG 요청 2026-11-29). 참가자 폰은 그대로 자율 참여 화면.
-// '송년회 시작하기'를 누르기 전까지는 H2맨틀이 기본. 누르면 QR·게임 선택 로비로 (AG 요청 2026-11-29).
+// '송년회 시작하기'를 누르기 전까지는 H2맨틀이 기본. 누르면 H2맨틀이 마감되고 우승자 발표 화면으로 (AG 요청 2026-12-04).
+// 발표가 끝나면 '← 게임 선택'으로 QR·게임 선택 로비로. 이미 시작된 뒤에 운영 화면을 새로 열면 로비부터.
 let remoteId = undefined, localView = SOLO_ID, partyStarted = null;
 function openLocal(id) { localView = id; showGame(); }
 fs.onSnapshot(fs.doc(db, "rooms", "current"), snap => {
   const d = snap.exists() ? snap.data() : {};
   remoteId = d.gameId || null;
   const started = !!d.partyStarted;
-  if (partyStarted !== null && started !== partyStarted) localView = started ? null : SOLO_ID;
+  if (partyStarted === null) { if (started) localView = null; }
+  else if (started !== partyStarted) localView = SOLO_ID;
   partyStarted = started;
   $("partyBtn").hidden = started;
   $("partyUndo").hidden = !started;
@@ -432,17 +434,26 @@ $("partyBtn").onclick = async () => {
     return;
   }
   clearTimeout(partyArm); partyArm = null; $("partyBtn").textContent = "🎉 송년회 시작하기";
-  try { await fs.setDoc(fs.doc(db, "rooms", "current"), { partyStarted: true, partyStartedAt: Date.now() }, { merge: true }); }
+  try {
+    // H2맨틀 자율 참여 결과를 순위표에 옮겨 우승자 발표 화면을 준비한 뒤 시작 (H2맨틀 마감)
+    if (SOLO_CLOSES_AT_PARTY) { const m = await import(`../games/${SOLO_ID}/host.js`); await m.finalizeSolo(db, fs); }
+    await fs.setDoc(fs.doc(db, "rooms", "current"), { partyStarted: true, partyStartedAt: Date.now() }, { merge: true });
+  }
   catch (e) { console.error(e); alert("시작하지 못했어요: " + (e?.message || e)); }
 };
 $("partyUndo").onclick = async () => {
-  try { await fs.setDoc(fs.doc(db, "rooms", "current"), { partyStarted: false }, { merge: true }); note("송년회 시작 전으로 되돌렸어요. 참가자 폰은 다시 H2맨틀이 열려요."); }
+  try {
+    await fs.setDoc(fs.doc(db, "rooms", "current"), { partyStarted: false }, { merge: true });
+    if (SOLO_CLOSES_AT_PARTY) { const m = await import(`../games/${SOLO_ID}/host.js`); await m.reopenSolo(db, fs); }
+    note("송년회 시작 전으로 되돌렸어요. 참가자 폰은 다시 H2맨틀이 열려요.");
+  }
   catch (e) { console.error(e); note("되돌리지 못했어요: " + (e?.message || e)); }
 };
-// 자율 참여 보기에서 '라운드로 진행 시작'을 누르면 참가자 폰도 그 라운드로 따라오도록 게임을 엶
+// 자율 참여 보기에서 '라운드로 진행 시작'을 누르면 참가자 폰도 그 라운드로 따라오도록 게임을 엶.
+// 자율 참여 결과 발표(final)는 운영 화면에서만 하고, 참가자 폰은 마감 안내 화면 그대로 둠
 fs.onSnapshot(fs.doc(db, "rooms", SOLO_ID), snap => {
   const phase = snap.exists() ? snap.data().phase : null;
-  if (!remoteId && localView === SOLO_ID && mountedId === SOLO_ID && phase && phase !== "lobby") openGame(SOLO_ID);
+  if (!remoteId && localView === SOLO_ID && mountedId === SOLO_ID && phase === "round") openGame(SOLO_ID);
 });
 async function showGame() {
   if (remoteId === undefined) return;
