@@ -6,6 +6,9 @@
 // reserve: true 는 본 게임에서 빼 둔 예비 문제. 1위 동점 결승이나 문제 교체용.
 // 순서가 곧 출제 순서: 속담 워밍업(쉬움 4) → 유형 섞기(보통 6) → 넌센스(어려움 5, 40초·2배).
 // 문제를 바꿀 때는 같은 모양으로 t·e·a·alt·m·d(·img) 만 바꾸면 됩니다.
+// 정답 공개 사진 중 이 폴더(img/)에 넣어 둔 것
+const pic = f => new URL(`./img/${f}`, import.meta.url).href;
+
 const BANK = [
   // ── 쉬움 · 속담 워밍업 ──
   { t: "속담", e: ["🐄💨", "🏚️🔨"], a: "소 잃고 외양간 고친다", lvl: 1, alt: ["소 잃고 외양간 고치기", "소 잃고 외양간 고침"],
@@ -23,17 +26,20 @@ const BANK = [
   { t: "노래 제목", e: ["🦻🦻🔴🔴", "👀🔴🔴", "🦵🔴🔴", "🚧🤸🟢🟢"], a: "REDRED", lvl: 2,
     alt: ["레드레드", "레드 레드", "RED RED", "redred", "레드레드레드", "코르티스 레드레드"],
     m: "CORTIS(코르티스) 'REDRED'. 가사 속 레드 레드를 보고 노래 제목을 맞히는 문제.", d: "🦻🦻 팔랑귀 팔랑귀 🔴🔴 레드 레드 ~ 🚧🤸 울타리 넘어가 🟢🟢 그린 그린",
-    img: { src: "https://commons.wikimedia.org/wiki/Special:FilePath/CORTIS_at_Cultwo_Show_in_20250914.png?width=640", credit: "사진: Wikimedia Commons · CORTIS at Cultwo Show in 20250914.png" } },
+    img: { src: pic("cortis.jpg"), credit: "CORTIS" } },
   { t: "유행어", e: ["🏖️🗣️", "✌️🔄"], a: "거제 야호", lvl: 2, alt: ["거제야호", "거제 야호!", "거제도 야호"],
-    m: "유행어 '거제 야호'.", d: "🏖️ 거제에서 🗣️ ✌️🔄 야호!" },
+    m: "유행어 '거제 야호'.", d: "🏖️ 거제에서 🗣️ ✌️🔄 야호!",
+    img: { src: pic("geoje-yaho.jpg"), credit: "" } },
   { t: "드라마 제목", e: ["❤️💔", "👸"], a: "재혼황후", lvl: 2, alt: ["재혼 황후", "재혼한 황후"],
-    m: "드라마 '재혼황후'.", d: "❤️ 사랑하다 💔 이혼하고 다시 결혼한(재혼) 👸 황후" },
+    m: "드라마 '재혼황후'.", d: "❤️ 사랑하다 💔 이혼하고 다시 결혼한(재혼) 👸 황후",
+    img: { src: pic("remarried-empress.jpg"), credit: "" } },
   { t: "노래 가사", e: ["🙋‍♂️🏙️", "🐴🕺"], a: "오빤 강남스타일", lvl: 2,
     alt: ["오빤강남스타일", "오빤 강남 스타일", "오빠는 강남스타일", "강남스타일", "오빤 강남스타일이야"],
     m: "싸이 '강남스타일'(2012). 말춤으로 세계를 휩쓴 노래.", d: "🙋‍♂️ 오빤 🏙️ 강남 🐴🕺 스타일 (말춤)",
     img: { src: "https://commons.wikimedia.org/wiki/Special:FilePath/Psy_2012.jpg?width=640", credit: "사진: Wikimedia Commons · Psy 2012.jpg" } },
   { t: "유행어", e: ["🐭🐭", "〰️"], a: "줴줴이야", lvl: 2, alt: ["줴줴이야~", "줴줴", "쥐쥐이야", "줴줴야"],
-    m: "유행어 '줴줴이야~'.", d: "🐭🐭 쥐쥐(줴줴) 〰️ 이야~" },
+    m: "유행어 '줴줴이야~'.", d: "🐭🐭 쥐쥐(줴줴) 〰️ 이야~",
+    img: { src: pic("jwejwe.jpg"), credit: "" } },
 
   // ── 어려움 · 넌센스 (40초, 점수 2배) ──
   // 이모지를 곧이곧대로 읽으면 안 되고, 말장난으로 풀어야 해요.
