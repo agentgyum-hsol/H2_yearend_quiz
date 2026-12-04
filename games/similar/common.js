@@ -71,7 +71,10 @@ export const PARTY_INFO = [                                                    /
 const qs = new URLSearchParams(typeof location === "object" ? location.search : "");
 const clockOffset = (() => { const t = Date.parse(qs.get("at") || ""); return isNaN(t) ? 0 : t - Date.now(); })();
 export const now = () => Date.now() + clockOffset;
-export const soloOpen = () => qs.has("solo") || now() >= Date.parse(SOLO_OPEN_AT);
+// 리허설: 운영 화면의 '지금 열기'를 누르면 rooms/current.soloOpenNow = true 로 모든 폰에서 바로 열림 (AG 요청 2026-12-04)
+let forceOpen = false;
+export const setSoloForceOpen = v => { forceOpen = !!v; };
+export const soloOpen = () => forceOpen || qs.has("solo") || now() >= Date.parse(SOLO_OPEN_AT);
 
 export function loadStyle() {
   const href = new URL("./style.css", import.meta.url).href;
