@@ -1,6 +1,6 @@
 // H2맨틀 운영자 화면 (프로젝터용). 정답 단어를 갖고 있고, 참가자 추측을 채점합니다.
 import { ROOM, GAME_ID, TITLE, ROUNDS, FEED_TOP, FEED_RECENT, FEED_EVERY_MS, DURATION_MS, EXTEND_MS, GRACE_MS, HINT_RANKS,
-  solvePoints, nearPoints, SOLO_OPEN_AT, soloOpen, loadStyle, esc, norm, fmtSim, fmtRank, hintFlash, feedBoard, ranked } from "./common.js";
+  solvePoints, nearPoints, SOLO_OPEN_AT, soloOpen, setSoloForceOpen, loadStyle, esc, norm, fmtSim, fmtRank, hintFlash, feedBoard, ranked } from "./common.js";
 import { loadEngine, SUGGEST, PARTY_ANSWERS } from "./engine.js";
 import { ms } from "../../shared/db.js";
 import { GAMES } from "../../shared/games.js";
@@ -77,6 +77,10 @@ export function mount(el, { db, fs }) {
   unsubs.push(fs.onSnapshot(col("rounds"), s => { rounds = {}; s.docs.forEach(d => rounds[d.id] = d.data()); render(); }));
   unsubs.push(fs.onSnapshot(fs.doc(db, ...ROOM, "board", "current"), s => { scores = s.exists() ? s.data().rows || [] : []; render(); }));
   unsubs.push(watchWinners(db, fs, w => { winners = w; render(); }));
+  // 리허설용 '지금 열기' 상태 (rooms/current.soloOpenNow)
+  const curRef = fs.doc(db, "rooms", "current");
+  let forced = false;
+  unsubs.push(fs.onSnapshot(curRef, s => { forced = s.exists() && !!s.data().soloOpenNow; setSoloForceOpen(forced); render(); }));
   unsubs.push(fs.onSnapshot(col("solo"), s => { solo = s.docs.map(d => ({ id: d.id, ...d.data() })); render(); }));
 
   function watchGuesses(r) {
@@ -277,7 +281,7 @@ export function mount(el, { db, fs }) {
   function soloPanel() {
     const open = soloOpen();
     return `<div class="card sh-solo">
-      <div class="sh-solo-h"><b>자율 참여 현황</b> <span class="muted">${open ? "열림" : `${new Date(SOLO_OPEN_AT).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" })}에 열림`}</span></div>
+      <div class="sh-solo-h"><b>자율 참여 현황</b> <span class="muted">${open ? (forced ? "지금 열림 (리허설)" : "열림") : `${new Date(SOLO_OPEN_AT).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" })}에 열림`}</span></div>
       <div class="sh-solo-n"><b class="mono">${solo.length}</b><span class="muted">명 참여</span></div>
     </div>`;
   }
@@ -352,10 +356,11 @@ export function mount(el, { db, fs }) {
           <li>유사도가 높은 단어를 따라가 정답 단어를 맞히세요</li>
           <li>행사 당일 오전 9시부터 각자 휴대폰으로 <b>자율 참여</b>. <b>적은 횟수</b>로 맞힐수록 높은 순위</li>
         </ul>
-        ${soloPanel()}
-        <details class="sh-backup"><summary>진행자가 직접 라운드로 진행하기 <span class="muted">(예비)</span></summary>${secretPanel()}</details>`;
-      $("shCtl").innerHTML = `<button class="btn primary" data-act="soloFinal" ${solo.some(p => p.solvedAt != null) ? "" : "disabled"}>자율 참여 결과로 최종 발표</button>
-        <button class="btn" data-act="start" ${eng && table(0) ? "" : "disabled"}>라운드로 진행 시작</button>${resetBtn()}`;
+        ${soloPanel()}`;
+      // 시간 제한 있는 라운드 진행(예비)은 뺌: 자율 참여만 (AG 요청 2026-12-04). 예정 시각 전 리허설은 '지금 열기'
+      $("shCtl").innerHTML = `${forced ? `<button class="btn" data-act="openLater">예정 시각(오전 9시)으로 되돌리기</button>`
+          : soloOpen() ? "" : `<button class="btn primary" data-act="openNow">🔓 지금 열기 (리허설)</button>`}
+        <button class="btn" data-act="soloFinal" ${solo.some(p => p.solvedAt != null) ? "" : "disabled"}>자율 참여 결과로 최종 발표</button>${resetBtn()}`;
     }
 
     else if (room.phase === "round") {
@@ -483,6 +488,8 @@ export function mount(el, { db, fs }) {
     try {
       if (a === "start") await startRound(0);
       else if (a === "soloFinal") await soloFinal();
+      else if (a === "openNow") await fs.setDoc(curRef, { soloOpenNow: true }, { merge: true });
+      else if (a === "openLater") await fs.setDoc(curRef, { soloOpenNow: false }, { merge: true });
       else if (a === "hint") await hint();
       else if (a === "party") { PARTY_ANSWERS().slice(0, ROUNDS).forEach((w, r) => { answers[r] = w; }); saveAnswers(answers); preview = null; process(); render(); }
       else if (a === "extend") await extend();
@@ -511,7 +518,7 @@ export function mount(el, { db, fs }) {
     if (e.target.tagName === "INPUT" || !room) return;
     if (e.key === "Enter") {
       e.preventDefault();
-      act({ lobby: "start", round: "reveal", reveal: "next", final: "step" }[room.phase] || "");
+      act({ round: "reveal", reveal: "next", final: "step" }[room.phase] || "");
     } else if ((e.key === "h" || e.key === "H" || e.key === "ㅗ") && room.phase === "round") act("hint");
   }
   document.addEventListener("keydown", onKey);

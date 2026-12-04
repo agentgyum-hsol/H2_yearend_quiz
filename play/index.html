@@ -63,6 +63,7 @@
 <script type="module">
 import { connect } from "../shared/db.js";
 import { EVENT_ID, SOLO_CLOSES_AT_PARTY } from "../shared/games.js";
+import { setSoloForceOpen } from "../games/similar/common.js";
 import { EVENT_NAME } from "../config.js";
 import { watchTutorial } from "../shared/tutorial/tutorial.js";
 
@@ -106,6 +107,7 @@ fs.onSnapshot(fs.query(fs.collection(db, "players"), fs.where("uid", "==", uid))
 fs.onSnapshot(fs.doc(db, "rooms", "current"), snap => {
   currentGame = snap.exists() ? snap.data().gameId || null : null;
   partyStarted = snap.exists() && !!snap.data().partyStarted;
+  setSoloForceOpen(snap.exists() && snap.data().soloOpenNow);
   route();
 });
 
