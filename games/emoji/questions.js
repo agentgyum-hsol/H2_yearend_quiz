@@ -23,7 +23,7 @@ const BANK = [
   // ── 보통 · 유형 섞기 (사자성어, 노래 제목, 유행어, 드라마) ──
   { t: "사자성어", e: ["✍️🫀", "3️⃣🗓️"], a: "작심삼일", lvl: 2, alt: ["작심 삼일", "作心三日"],
     m: "단단히 먹은 마음이 사흘을 못 간다는 말. 새해 결심의 운명.", d: "✍️ 마음(🫀)을 굳게 먹어도(작심) 3️⃣🗓️ 사흘(삼일)이면 끝" },
-  { t: "노래 제목", e: ["🦻🦻🔴🔴", "👀🔴🔴", "🦵🔴🔴", "🚧🤸🟢🟢"], a: "REDRED", lvl: 2,
+  { t: "노래 제목", e: ["🦻🦻🔴🔴", "👀🔴🔴", "🦵🔴🔴", "🚧🤸🟢🟢"], a: "REDRED", lvl: 2, cho: "ㄹㄷㄹㄷ",
     alt: ["레드레드", "레드 레드", "RED RED", "redred", "레드레드레드", "코르티스 레드레드"],
     m: "CORTIS(코르티스) 'REDRED'. 가사 속 레드 레드를 보고 노래 제목을 맞히는 문제.", d: "🦻🦻 팔랑귀 팔랑귀 🔴🔴 레드 레드 ~ 🚧🤸 울타리 넘어가 🟢🟢 그린 그린",
     img: { src: pic("cortis.jpg"), credit: "CORTIS" } },
@@ -43,15 +43,15 @@ const BANK = [
 
   // ── 어려움 · 넌센스 (40초, 점수 2배) ──
   // 이모지를 곧이곧대로 읽으면 안 되고, 말장난으로 풀어야 해요.
-  { t: "넌센스", e: ["🐄", "🎤🎶"], a: "소송", lvl: 3, alt: ["소 송", "소쏭", "소song"],
+  { t: "넌센스", e: ["🐄", "🎤🎶"], a: "소송", lvl: 3, hintImg: null, alt: ["소 송", "소쏭", "소song"],
     m: "소가 노래하면? 소 + 송(song) = 소송", d: "🐄 소가 🎤🎶 노래(song)하면 = 소송" },
-  { t: "넌센스", e: ["🧊🥶", "🦆"], a: "언덕", lvl: 3, alt: ["언 덕", "언duck", "언 duck"],
+  { t: "넌센스", e: ["🧊🥶", "🦆"], a: "언덕", lvl: 3, hintImg: null, alt: ["언 덕", "언duck", "언 duck"],
     m: "오리가 얼면? 언(얼은) + 덕(duck) = 언덕", d: "🧊🥶 언 🦆 오리(duck) = 언 덕" },
-  { t: "넌센스", e: ["🐶", "👨‍🏫📚"], a: "개인지도", lvl: 3, alt: ["개인 지도", "개인교습"],
+  { t: "넌센스", e: ["🐶", "👨‍🏫📚"], a: "개인지도", lvl: 3, hintImg: null, alt: ["개인 지도", "개인교습"],
     m: "개가 사람을 가르치면? 개 + 인(사람) + 지도 = 개인지도", d: "🐶 개가 👨‍🏫📚 사람을 지도하면 = 개인지도" },
-  { t: "넌센스", e: ["👑🚶", "🍌🫠💥"], a: "킹콩", lvl: 3, alt: ["킹 콩", "킹콩!"],
+  { t: "넌센스", e: ["👑🚶", "🍌🫠💥"], a: "킹콩", lvl: 3, hintImg: null, alt: ["킹 콩", "킹콩!"],
     m: "왕이 넘어지면? 킹(King)이 '콩!' = 킹콩", d: "👑 King이 🍌 바나나 밟고 💥 콩! 넘어지면 = 킹콩" },
-  { t: "넌센스", e: ["📉📉", "👑💸"], a: "최저임금", lvl: 3, alt: ["최저 임금", "최저시급"],
+  { t: "넌센스", e: ["📉📉", "👑💸"], a: "최저임금", lvl: 3, hintImg: null, alt: ["최저 임금", "최저시급"],
     m: "세상에서 가장 가난한 왕은? 최저 + 임금(왕) = 최저임금", d: "📉 가장 낮은(최저) 👑 임금(왕) 💸 = 최저임금" },
 
   // ── 예비 (동점 결승·교체용) ──
@@ -81,6 +81,12 @@ export const GRACE_MS = 2000;       // 마감 뒤 네트워크 지연 허용
 export const HIDE_LAST = 3;         // 마지막 몇 문제는 순위를 가림
 export const durationFor = q => (q.lvl === 3 ? HARD_DURATION_MS : DURATION_MS);
 export const multFor = q => (q.lvl === 3 ? 2 : 1);  // 어려움 2배
+// 힌트: 쉬움·보통은 초성, 어려움(넌센스)은 초성 대신 그림 힌트(hintImg: 이미지 주소).
+// 어려움인데 hintImg 가 없으면 힌트 없이 끝까지 기본 100점.
+export const imageHint = q => q.lvl === 3;
+// 초성 힌트 글자. 영어 정답처럼 초성으로 바꾸면 답이 그대로 보이는 문제는 cho 로 따로 정함.
+export const choHint = q => q.cho || chosung(q.a);
+export const hasHint = q => (imageHint(q) ? !!q.hintImg : true);
 // 초성 힌트 공개 시각: 운영자가 먼저 눌렀으면 그때, 아니면 제한 시간 절반
 export function hintTime(startedAt, hintAt, duration) {
   if (startedAt == null) return hintAt ?? null;
@@ -123,9 +129,9 @@ export function isCorrect(q, text) {
 export const CLOSE_HIDE = 0.5;
 
 // 점수: 정답 100점(힌트 공개 뒤 제출은 50점) + 남은 시간 비율로 최대 50점, 어려움은 전체 2배
-export function points({ at, startedAt, hintAt, duration = DURATION_MS, mult = 1 }) {
+export function points({ at, startedAt, hintAt, duration = DURATION_MS, mult = 1, hint = true }) {
   if (at == null || startedAt == null) return 0;
-  const h = hintTime(startedAt, hintAt, duration);
+  const h = hint ? hintTime(startedAt, hintAt, duration) : null;
   const base = h != null && at >= h ? 50 : 100;
   const frac = Math.min(1, Math.max(0, 1 - (at - startedAt) / duration));
   return (base + Math.round(50 * frac)) * mult;

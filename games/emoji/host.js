@@ -1,5 +1,5 @@
 // 이모지 퀴즈 운영자 화면 (프로젝터용)
-import { ALL, MAIN, isReserve, LVL_NAME, GRACE_MS, HIDE_LAST, durationFor, multFor, hintTime, isCorrect, similarity, CLOSE_HIDE, normalize, points, chosung } from "./questions.js";
+import { ALL, MAIN, isReserve, LVL_NAME, GRACE_MS, HIDE_LAST, durationFor, multFor, hintTime, hasHint, imageHint, choHint, isCorrect, similarity, CLOSE_HIDE, normalize, points, chosung } from "./questions.js";
 import { ROOM, loadStyle, esc, ranked, photoHtml } from "./common.js";
 import { ms } from "../../shared/db.js";
 import { GAMES } from "../../shared/games.js";
@@ -59,7 +59,7 @@ export function mount(el, { db, fs }) {
     await fs.updateDoc(roomRef, { phase: "question", q: i, startedAt: fs.serverTimestamp(), hintAt: null, duration: durationFor(ALL[i]), endWhy: null });
   }
   async function hint() {
-    if (room?.phase === "question" && !room.hintAt) await fs.updateDoc(roomRef, { hintAt: fs.serverTimestamp() });
+    if (room?.phase === "question" && !room.hintAt && hasHint(ALL[room.q])) await fs.updateDoc(roomRef, { hintAt: fs.serverTimestamp() });
   }
   // 한 번 정답을 낸 사람은 휴대폰이 그 답과 시간(okText, okAt)을 계속 들고 다님.
   // 그 뒤에 다시 눌러도(같은 답이든 다른 답이든) 처음 맞힌 시간으로 채점
@@ -72,7 +72,7 @@ export function mount(el, { db, fs }) {
     if (at != null && startedAt != null && (at > startedAt + duration + GRACE_MS || at < startedAt - 1000)) return null;
     const ok = isCorrect(q, e.text);
     const t = at != null && startedAt != null ? Math.max(0, at - startedAt) : duration;
-    const ifOk = points({ at, startedAt, hintAt, duration, mult });
+    const ifOk = points({ at, startedAt, hintAt, duration, mult, hint: hasHint(q) });
     return { ok, auto: ok, t, pts: ok ? ifOk : 0, ifOk };
   }
   async function reveal(why = null) {
@@ -187,7 +187,7 @@ export function mount(el, { db, fs }) {
           <li>이모지를 보고 정답을 휴대폰에 써 주세요. 1인 1폰, 각자 풀기!</li>
           <li>속담으로 몸풀고, 사자성어·노래 가사·유행어·드라마 제목이 섞여 나와요. 어려움은 <b>넌센스</b>! 문제마다 <b>유형</b>을 알려 드려요</li>
           <li>맞히면 <b>100점</b>, 빨리 낼수록 <b>최대 50점</b> 더</li>
-          <li>시간 절반이 지나면 <b>초성 힌트</b>, 그 뒤에 내면 기본 50점</li>
+          <li>시간 절반이 지나면 <b>초성 힌트</b>, 그 뒤에 내면 기본 50점 (어려움은 그림 힌트)</li>
           <li>어려움 문제는 <b>점수 2배</b>, 제한 시간 40초</li>
           <li>마지막 ${HIDE_LAST}문제는 순위를 가립니다</li>
         </ul>`;
@@ -204,7 +204,7 @@ export function mount(el, { db, fs }) {
         <div class="eh-hint" id="ehHint"></div>
         <div class="eh-rule">띄어쓰기·문장부호는 상관없어요. 몇 글자 오타도 정답으로 봐요.</div>`;
       $("ehCtl").innerHTML = `
-        <button class="btn" data-act="hint" id="hintBtn">초성 힌트 지금 <kbd>H</kbd></button>
+        ${hasHint(q) ? `<button class="btn" data-act="hint" id="hintBtn">${imageHint(q) ? "그림" : "초성"} 힌트 지금 <kbd>H</kbd></button>` : ""}
         <button class="btn primary" data-act="reveal">정답 공개 <kbd>Enter</kbd></button>`;
       tick = setInterval(renderTimer, 250); renderTimer(); renderLive();
     }
@@ -313,10 +313,12 @@ export function mount(el, { db, fs }) {
     // 시간이 끝나면 3초 기다렸다가 자동으로 정답 공개 (늦게 도착하는 답은 GRACE_MS 2초까지 받아 줌)
     if (st != null && left <= -REVEAL_DELAY_MS) autoReveal(null);
     const h = hintTime(st, ms(room.hintAt), dur);
-    const on = room.hintAt != null || (h != null && Date.now() >= h);
+    const on = hasHint(q) && (room.hintAt != null || (h != null && Date.now() >= h));
     if (on !== hintShown || !$("ehHint").innerHTML !== !on) {
       hintShown = on;
-      $("ehHint").innerHTML = on ? `<small>초성 힌트 · ${q.a.replace(/\s/g, "").length}글자 · 지금부터 기본 50점</small>${chosung(q.a)}` : "";
+      $("ehHint").innerHTML = !on ? "" : imageHint(q)
+        ? `<small>그림 힌트 · 지금부터 기본 50점</small><img class="eh-hint-img" src="${esc(q.hintImg)}" alt="그림 힌트">`
+        : `<small>초성 힌트 · ${choHint(q).replace(/\s/g, "").length}글자 · 지금부터 기본 50점</small>${esc(choHint(q))}`;
       const hb = $("hintBtn"); if (hb) hb.hidden = on;
     }
   }

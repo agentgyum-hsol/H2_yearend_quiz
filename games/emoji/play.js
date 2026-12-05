@@ -1,5 +1,5 @@
 // 이모지 퀴즈 참가자 화면 (휴대폰)
-import { ALL, MAIN, isReserve, LVL_NAME, durationFor, multFor, hintTime, chosung, isCorrect, normalize } from "./questions.js";
+import { ALL, MAIN, isReserve, LVL_NAME, durationFor, multFor, hintTime, hasHint, imageHint, choHint, chosung, isCorrect, normalize } from "./questions.js";
 import { ROOM, loadStyle, esc } from "./common.js";
 import { ms } from "../../shared/db.js";
 
@@ -148,9 +148,13 @@ export function mount(el, { db, fs, player }) {
     t.textContent = s > 0 ? `${s}초` : "마감";
     t.className = "ep-timer" + (s <= 0 ? " over" : s <= 10 ? " warn" : "");
     const h = hintTime(ms(room.startedAt), ms(room.hintAt), dur());
-    const on = room.hintAt != null || (h != null && Date.now() >= h);
+    const on = hasHint(ALL[room.q]) && (room.hintAt != null || (h != null && Date.now() >= h));
     const hint = root.querySelector("#epHint");
-    if (hint && !!hint.textContent !== on) hint.textContent = on ? chosung(ALL[room.q].a) : "";
+    if (hint && (hint.dataset.on === "1") !== on) {
+      const cq = ALL[room.q];
+      hint.dataset.on = on ? "1" : "";
+      hint.innerHTML = !on ? "" : imageHint(cq) ? `<img class="ep-hint-img" src="${esc(cq.hintImg)}" alt="그림 힌트">` : esc(choHint(cq));
+    }
     if (s <= 0) {
       const b = root.querySelector("#epBtn"), i = root.querySelector("#epText");
       if (b) b.disabled = true; if (i) i.disabled = true;
