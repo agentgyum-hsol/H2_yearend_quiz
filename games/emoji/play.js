@@ -1,5 +1,5 @@
 // 이모지 퀴즈 참가자 화면 (휴대폰)
-import { ALL, MAIN, isReserve, LVL_NAME, durationFor, multFor, hintTime, chosung, isCorrect, normalize } from "./questions.js";
+import { ALL, MAIN, isReserve, LVL_NAME, durationFor, multFor, maxPoints, hintTime, hasHint, imageHint, choHint, chosung, isCorrect, normalize } from "./questions.js";
 import { ROOM, loadStyle, esc } from "./common.js";
 import { ms } from "../../shared/db.js";
 
@@ -51,14 +51,14 @@ export function mount(el, { db, fs, player }) {
           <li>속담, 사자성어, 노래 가사, 유행어, 드라마 제목이 섞여 나와요</li>
           <li>어려움은 넌센스! 말장난으로 풀어요</li>
           <li>빨리 맞힐수록 점수가 높아요</li>
-          <li>어려움 문제는 점수 2배</li>
+          <li>최고 점수 쉬움 100 · 보통 200 · 어려움 300점, 빨리 낼수록 높아요</li>
         </ul>
         <p class="muted">곧 시작합니다</p>
         <p class="muted" style="font-size:.85rem;margin:0">큰 화면은 넘어갔는데 이 화면이 그대로면 화면을 한 번 톡 눌러 주세요</p></div>`;
     }
 
     else if (room.phase === "question") {
-      const label = isReserve(room.q) ? "동점 결승 문제" : `Q${room.q + 1} / ${MAIN} · ${LVL_NAME[q.lvl]}${multFor(q) > 1 ? " ×2" : ""}`;
+      const label = isReserve(room.q) ? "동점 결승 문제" : `Q${room.q + 1} / ${MAIN} · ${LVL_NAME[q.lvl]} ${maxPoints(q)}점`;
       root.innerHTML = `
         ${q.t ? `<div class="ep-type">${esc(q.t)}</div>` : ""}
         <div class="ep-meta"><span class="pill">${label}</span><span class="ep-timer" id="epTimer"></span></div>
@@ -148,9 +148,13 @@ export function mount(el, { db, fs, player }) {
     t.textContent = s > 0 ? `${s}초` : "마감";
     t.className = "ep-timer" + (s <= 0 ? " over" : s <= 10 ? " warn" : "");
     const h = hintTime(ms(room.startedAt), ms(room.hintAt), dur());
-    const on = room.hintAt != null || (h != null && Date.now() >= h);
+    const on = hasHint(ALL[room.q]) && (room.hintAt != null || (h != null && Date.now() >= h));
     const hint = root.querySelector("#epHint");
-    if (hint && !!hint.textContent !== on) hint.textContent = on ? chosung(ALL[room.q].a) : "";
+    if (hint && (hint.dataset.on === "1") !== on) {
+      const cq = ALL[room.q];
+      hint.dataset.on = on ? "1" : "";
+      hint.innerHTML = !on ? "" : imageHint(cq) ? `<img class="ep-hint-img" src="${esc(cq.hintImg)}" alt="그림 힌트">` : esc(choHint(cq));
+    }
     if (s <= 0) {
       const b = root.querySelector("#epBtn"), i = root.querySelector("#epText");
       if (b) b.disabled = true; if (i) i.disabled = true;
