@@ -43,20 +43,20 @@ const BANK = [
     img: { src: pic("jwejwe.jpg"), credit: "" } },
 
   // ── 어려움 · 유행어·넌센스 (40초). 초성 대신 그림 힌트(hintImg) ──
-  { t: "유행어", e: ["🌌🦖"], a: "밤티", lvl: 3, hintImg: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQejVQEeb5UTS3Myp-GCGgryCrKojCFom7xTmzK2c0jeg&s",
+  { t: "유행어", e: ["🌌🦖"], a: "밤티", lvl: 3, hintImg: pic("hint-bamti.jpg"),
     alt: ["밤티라미수", "밤 티라미수"], m: "유행어 '밤티'.", d: "🌌 밤 + 🦖 티(라노) = 밤티" },
-  { t: "넌센스", e: ["🐄", "🎤🎶"], a: "소송", lvl: 3, hintImg: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcREE9DXJWKvI2Vbs-N8dMSnRjl5Grwdo4yptMcTV5mZTQ&s=10",
+  { t: "넌센스", e: ["🐄", "🎤🎶"], a: "소송", lvl: 3, hintImg: pic("hint-sosong.jpg"),
     alt: ["소쏭", "소song"], m: "소가 노래하면? 소 + 송(song) = 소송", d: "🐄 소가 🎤🎶 노래(song)하면 = 소송" },
-  { t: "유행어", e: ["👶🏻❌🤭🤭"], a: "늙크크", lvl: 3, hintImg: null,
+  { t: "유행어", e: ["👶🏻❌🤭🤭"], a: "늙크크", lvl: 3, hintImg: pic("hint-neukkeke.jpg"),
     alt: ["늙은크크", "늙크"], m: "유행어 '늙크크'.", d: "👶🏻❌ 어리지 않은(늙) 🤭🤭 크크 = 늙크크" },
-  { t: "넌센스", e: ["🧊🥶", "🦆"], a: "언덕", lvl: 3, hintImg: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQJutGvh4leqHjdRylS7WQ0CI4EFay5e322W1PXr1Bty-8I4fvuYccnd0k&s=10",
+  { t: "넌센스", e: ["🧊🥶", "🦆"], a: "언덕", lvl: 3, hintImg: pic("hint-eondeok.jpg"),
     alt: ["언duck"], m: "오리가 얼면? 언(얼은) + 덕(duck) = 언덕", d: "🧊🥶 언 🦆 오리(duck) = 언 덕" },
-  { t: "유행어", e: ["🤬🤬🤬🤬"], a: "샤갈", lvl: 3, hintImg: "https://www.jjalbang.today/action/jjalbang_download.php?cnum=4Vg",
+  { t: "유행어", e: ["🤬🤬🤬🤬"], a: "샤갈", lvl: 3, hintImg: pic("hint-shagal.jpg"),
     alt: ["샤갈샤갈"], m: "유행어 '샤갈'.", d: "🤬 화날 때 내뱉는 말 = 샤갈" },
 
   // ── 예비 (동점 결승·교체용) ──
   { t: "유행어", e: ["🫵🌡️🌧️🌡️"], a: "니온앤비욘드", lvl: 3, reserve: true,
-    hintImg: "https://mblogthumb-phinf.pstatic.net/MjAyNjEwMTVfMjYw/MDAxNzkyMDcwOTc2ODc4.lHk4FtNVToe6qS30k9xuIC3JfrGAPgG1MNpTPdJZAsUg.7E34Y4IUGI87DI87ZhwiR0OByKuRMF7qbk4ESb1oCwcg.GIF/-2147483646.gif?type=w800",
+    hintImg: pic("hint-neon.jpg"),
     alt: ["니온앤비온드", "니 온 앤 비욘드", "니온 앤 비욘드"], m: "유행어 '니온앤비욘드'.", d: "🫵 니 🌡️ 온 🌧️ 앤 비 🌡️ 욘드" },
   { t: "유행어", e: ["👆🎁🤲🥯🍯"], a: "L을 가져가", lvl: 3, reserve: true,
     hintImg: "https://img8.yna.co.kr/etc/inner/KR/2025/08/01/AKR20250801074700017_05_i_P4.jpg",
