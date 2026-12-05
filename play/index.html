@@ -104,6 +104,22 @@ fs.onSnapshot(fs.query(fs.collection(db, "players"), fs.where("uid", "==", uid))
   route();
 });
 
+// 운영 화면의 '참가자 새로고침': rooms/current.reloadAt 이 이 화면을 연 뒤에 바뀌면 새로고침.
+// 로그인은 브라우저에 남아 있어 같은 자리로 돌아옵니다. 답을 입력하는 중이면 최대 8초 기다려 줌.
+// 50대가 한꺼번에 다시 붙지 않도록 0~1.5초씩 흩어서.
+let reloadSeen;
+function reloadSoon(t0 = Date.now()) {
+  const a = document.activeElement;
+  const typing = a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA") && a.value;
+  if (typing && Date.now() - t0 < 8000) { setTimeout(() => reloadSoon(t0), 1000); return; }
+  location.reload();
+}
+fs.onSnapshot(fs.doc(db, "rooms", "current"), snap => {
+  const r = snap.exists() ? snap.data().reloadAt || null : null;
+  if (reloadSeen === undefined) reloadSeen = r;
+  else if (r && r !== reloadSeen) { reloadSeen = r; setTimeout(reloadSoon, Math.random() * 1500); }
+});
+
 fs.onSnapshot(fs.doc(db, "rooms", "current"), snap => {
   currentGame = snap.exists() ? snap.data().gameId || null : null;
   partyStarted = snap.exists() && !!snap.data().partyStarted;
