@@ -59,7 +59,7 @@ const BANK = [
     hintImg: pic("hint-neon.jpg"),
     alt: ["니온앤비온드", "니 온 앤 비욘드", "니온 앤 비욘드"], m: "유행어 '니온앤비욘드'.", d: "🫵 니 🌡️ 온 🌧️ 앤 비 🌡️ 욘드" },
   { t: "유행어", e: ["👆🎁🤲🥯🍯"], a: "L을 가져가", lvl: 3, reserve: true,
-    hintImg: "https://img8.yna.co.kr/etc/inner/KR/2025/08/01/AKR20250801074700017_05_i_P4.jpg",
+    hintImg: pic("hint-ltake.jpg"),
     alt: ["엘을 가져가", "L 가져가", "엘 가져가", "L을 가져가라"], m: "유행어 'L을 가져가'.", d: "👆🎁 가져가 🤲 🥯🍯 = L을 가져가" },
   { t: "직장인 말", e: ["🌙📅", "🤒😩"], a: "월요병", lvl: 2, reserve: true, alt: ["월요일병"],
     m: "주말이 끝나고 월요일만 되면 몸과 마음이 아픈 병.", d: "🌙 월(月)요일 📅 만 되면 🤒 아픈 병" },
