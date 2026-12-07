@@ -159,3 +159,7 @@
 /* 어려움 그림 힌트 */
 .eh-hint-img { display: block; margin: 6px auto 0; height: clamp(120px, 24vh, 260px); width: auto; max-width: 60vw; object-fit: contain; border-radius: 14px; border: 3px solid var(--gold); background: var(--night-2); }
 .ep-hint-img { display: block; margin: 4px auto 0; max-height: 160px; max-width: 100%; border-radius: 12px; border: 2px solid var(--gold); }
+
+/* 어려움 힌트: 그림 위에 정답 글자 수(○○ ○○○)를 크게 */
+.ep-len { font-size: 2.2rem; line-height: 1.1; letter-spacing: .12em; white-space: pre; margin-bottom: 6px; }
+.eh-len { font-size: clamp(2rem, 5.5vw, 3.8rem); line-height: 1.1; letter-spacing: .12em; white-space: pre; color: var(--gold); }

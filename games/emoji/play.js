@@ -60,7 +60,7 @@ export function mount(el, { db, fs, player }) {
     else if (room.phase === "question") {
       const label = isReserve(room.q) ? "동점 결승 문제" : `Q${room.q + 1} / ${MAIN} · ${LVL_NAME[q.lvl]} ${maxPoints(q)}점`;
       root.innerHTML = `
-        ${q.t || lenHint(q) ? `<div class="ep-type">${esc([q.t, lenHint(q)].filter(Boolean).join(" · "))}</div>` : ""}
+        ${q.t ? `<div class="ep-type">${esc(q.t)}</div>` : ""}
         <div class="ep-meta"><span class="pill">${label}</span><span class="ep-timer" id="epTimer"></span></div>
         <div class="ep-emoji" aria-label="이모지 문제">${q.e.map(r => `<span>${r}</span>`).join("")}</div>
         <div class="ep-hint" id="epHint"></div>
@@ -153,7 +153,7 @@ export function mount(el, { db, fs, player }) {
     if (hint && (hint.dataset.on === "1") !== on) {
       const cq = ALL[room.q];
       hint.dataset.on = on ? "1" : "";
-      hint.innerHTML = !on ? "" : imageHint(cq) ? `<img class="ep-hint-img" src="${esc(cq.hintImg)}" alt="그림 힌트">` : esc(choHint(cq));
+      hint.innerHTML = !on ? "" : imageHint(cq) ? `${lenHint(cq) ? `<div class="ep-len">${lenHint(cq)}</div>` : ""}<img class="ep-hint-img" src="${esc(cq.hintImg)}" alt="그림 힌트">` : esc(choHint(cq));
     }
     if (s <= 0) {
       const b = root.querySelector("#epBtn"), i = root.querySelector("#epText");

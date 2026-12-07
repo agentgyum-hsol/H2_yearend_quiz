@@ -198,7 +198,7 @@ export function mount(el, { db, fs }) {
       $("ehMeta").innerHTML = meta(q);
       $("ehStage").innerHTML = `
         <div class="qnum mono muted">${isReserve(room.q) ? "동점 결승 문제" : `Q${room.q + 1}`}${` · 최고 ${maxPoints(q)}점`}</div>
-        ${q.t || lenHint(q) ? `<div class="eh-type">${esc([q.t, lenHint(q)].filter(Boolean).join(" · "))}</div>` : ""}
+        ${q.t ? `<div class="eh-type">${esc(q.t)}</div>` : ""}
         ${emojiHtml(q)}
         <div class="eh-row"><div class="eh-timer" id="ehTimer"></div><div class="eh-count" id="ehCount"></div></div>
         <div class="eh-hint" id="ehHint"></div>
@@ -317,7 +317,7 @@ export function mount(el, { db, fs }) {
     if (on !== hintShown || !$("ehHint").innerHTML !== !on) {
       hintShown = on;
       $("ehHint").innerHTML = !on ? "" : imageHint(q)
-        ? `<small>그림 힌트</small><img class="eh-hint-img" src="${esc(q.hintImg)}" alt="그림 힌트">`
+        ? `<small>그림 힌트</small>${lenHint(q) ? `<div class="eh-len">${lenHint(q)}</div>` : ""}<img class="eh-hint-img" src="${esc(q.hintImg)}" alt="그림 힌트">`
         : `<small>초성 힌트 · ${choHint(q).replace(/\s/g, "").length}글자</small>${esc(choHint(q))}`;
       const hb = $("hintBtn"); if (hb) hb.hidden = on;
     }
