@@ -10,3 +10,7 @@ export const firebaseConfig = {
 
 // 행사 이름 (화면 상단에 표시)
 export const EVENT_NAME = "2026 송년회";
+
+// 로비 QR·안내에 쓰는 짧은 참가 주소 (https://agentgyum-hsol.github.io/H2_yearend_quiz/play/ 로 이동)
+// 비워 두면 실제 참가 주소(play/)를 그대로 씁니다. 모의 DB(?mock=1)에서는 항상 실제 주소를 씁니다.
+export const SHORT_JOIN_URL = "https://zrr.kr/179w7o";

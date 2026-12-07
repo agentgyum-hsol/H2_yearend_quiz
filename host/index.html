@@ -17,6 +17,8 @@
   #qr { background: #fff; padding: 14px; border-radius: 14px; line-height: 0; }
   #qr img, #qr canvas { width: min(46vh, 320px); height: auto; image-rendering: pixelated; }
   #joinUrl { font-family: var(--mono); font-size: .95rem; color: var(--gold); overflow-wrap: anywhere; }
+  #joinUrl.short { font-size: clamp(1.8rem, 4.2vw, 3rem); font-weight: 800; letter-spacing: .02em; line-height: 1.1; }
+  #lobby.has-st #joinUrl.short { font-size: clamp(1.4rem, 2.6vw, 2rem); }
   .count { font-family: var(--display); font-size: clamp(2.4rem, 6vw, 4.5rem); color: var(--gold); line-height: 1; }
   .side { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
   .games { display: grid; gap: 12px; }
@@ -184,7 +186,7 @@ import { connect } from "../shared/db.js";
 import { GAMES, EVENT_ID, SOLO_CLOSES_AT_PARTY } from "../shared/games.js";
 import { watchWinners } from "../shared/winners.js";
 import { watchStandings, resolveWinners, TOP_N } from "../shared/standings.js";
-import { EVENT_NAME } from "../config.js";
+import { EVENT_NAME, SHORT_JOIN_URL } from "../config.js";
 import { resetGame, wipeAll } from "../shared/reset.js";
 import { mountTutorialHost } from "../shared/tutorial/tutorial.js";
 import { hostGate } from "../shared/gate.js";
@@ -201,9 +203,14 @@ $("mockBanner").hidden = !mock;
 // 참가 주소와 QR
 const joinUrl = new URL("../play/", location.href);
 if (mock) joinUrl.searchParams.set("mock", "1");
-$("joinUrl").textContent = joinUrl.href;
+// 짧은 링크가 있으면 QR과 글자 모두 짧은 링크로 (모의 DB 때는 ?mock=1 이 빠지므로 실제 주소)
+const shortUrl = !mock && SHORT_JOIN_URL ? SHORT_JOIN_URL : "";
+const qrUrl = shortUrl || joinUrl.href;
+$("joinUrl").textContent = shortUrl ? shortUrl.replace(/^https?:\/\//, "") : joinUrl.href;
+$("joinUrl").classList.toggle("short", !!shortUrl);
+$("joinUrl").title = joinUrl.href;
 try {
-  const qr = qrcode(0, "M"); qr.addData(joinUrl.href); qr.make();
+  const qr = qrcode(0, "M"); qr.addData(qrUrl); qr.make();
   $("qr").innerHTML = qr.createImgTag(8, 0);
 } catch { $("qr").hidden = true; }
 
