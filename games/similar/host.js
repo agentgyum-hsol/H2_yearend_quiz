@@ -414,7 +414,7 @@ export function mount(el, { db, fs }) {
       const spin = d && Date.now() - d.at < SPIN_MS;
       $("shMeta").innerHTML = `<span class="pill">행운번호 추첨</span><span class="pill">성공 ${pool.length}명</span>`;
       let body = "";
-      if (!d) body = `<p class="muted" style="margin:0">${DRAW_MIN}~${DRAW_MAX} 사이 번호를 뽑아요. 같은 번호가 없으면 가장 가까운 번호, 여럿이면 더 일찍 맞힌 사람이 우승!</p>`;
+      if (!d) body = `<p class="muted" style="margin:0">번호를 뽑아요. 같은 번호가 없으면 가장 가까운 번호, 여럿이면 더 일찍 맞힌 사람이 우승!</p>`;
       else if (spin) body = `<div class="sh-lucky spin" id="shSpin">${DRAW_MIN}</div>`;
       else if (!pool.length) body = `<div class="sh-lucky">🍀 ${d.num}<small>번</small></div><p class="sh-note">맞힌 사람이 없어서 우승자가 없어요</p>`;
       else {
