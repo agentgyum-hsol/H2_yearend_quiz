@@ -5,7 +5,10 @@ export const PRE_SECONDS = 20;          // 본장 전 프리장(시초 주문) �
 export const TRADE_COOLDOWN_MS = 1000;  // 프리장에서 주문 사이 최소 간격
 export const FLASH_AT = 15;             // 본장 몇 초째에 추가 속보가 뜨는지 (장 시간 기준)
 export const FLASH_SECONDS = 30;        // 속보가 뜨면 장이 멈추고 토의·결정하는 시간(초)
-export const SLIDER_LOCK_SECONDS = 3;   // 본장에서 주문(비율 변경)하면 슬라이더가 잠기는 시간 = 거래 수수료
+export const SLIDER_LOCK_SECONDS = 3;   // 본장에서 주문(비율 변경)하면 슬라이더가 잠기는 시간 = 거래 수수료. 속보 정지 중 주문엔 잠금 없음 (AG 2026-12-07)
+export const VOTE_BONUS = 1_000_000;    // 회장님 조언 투표: 결과를 맞힌 팀원 1명당 팀 자산 보너스 (AG 2026-12-07)
+// 속보 정지 중에 들어온 주문인지 (본장 시작부터 지난 ms)
+export const inFlash = ms => ms >= FLASH_AT * 1000 && ms < (FLASH_AT + FLASH_SECONDS) * 1000;
 // 라운드의 프리장 길이: 운영자가 고른 값(room.preSec), 옛 기록이면 PRE_SECONDS
 export const preOf = room => (room?.preSec ?? PRE_SECONDS);
 export const MARKET_WALL = MARKET_SECONDS + FLASH_SECONDS; // 본장 실제 길이(초): 장 시간 + 속보 정지 시간
