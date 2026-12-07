@@ -87,14 +87,14 @@
 .sh-board .d { color: var(--muted); font-size: .9rem; }
 .sh-board .s { font-family: var(--mono); text-align: right; color: var(--gold); }
 
-.sh-final { width: min(720px, 100%); display: grid; gap: 8px; }
-.sh-final-row { display: grid; grid-template-columns: 4em minmax(0, 1fr) 6em; gap: 12px; align-items: center; background: var(--night); border-radius: 12px; padding: 12px 18px; font-size: clamp(1.1rem, 2.2vw, 1.6rem); opacity: .45; text-align: left; transition: opacity .3s; }
+.sh-final { width: min(720px, 100%); display: grid; gap: 6px; }
+.sh-final-row { display: grid; grid-template-columns: 6.5em minmax(0, 1fr) auto; gap: 12px; align-items: center; background: var(--night); border-radius: 12px; padding: 6px 18px; font-size: clamp(1rem, 1.8vw, 1.3rem); opacity: .45; text-align: left; transition: opacity .3s; }
 .sh-final-row.on { opacity: 1; }
 .sh-final-row.first { outline: 2px solid var(--gold); }
 .sh-final-row.skip .nn { text-decoration: line-through; color: var(--muted); }
 .sh-final-row small { font-size: .8rem; color: var(--muted); }
 .sh-final-row .r { font-family: var(--mono); color: var(--muted); }
-.sh-final-row .s { font-family: var(--mono); text-align: right; color: var(--gold); }
+.sh-final-row .s { font-family: var(--mono); text-align: right; white-space: nowrap; color: var(--gold); }
 .sh-champ { display: flex; flex-direction: column; align-items: center; gap: 4px; animation: sh-pop .5s cubic-bezier(.2,1.4,.4,1); }
 .sh-champ .emoji { font-size: 3rem; }
 .sh-champ .nm { font-family: var(--display); font-size: clamp(2.4rem, 6vw, 4rem); color: var(--gold); }
@@ -306,5 +306,6 @@
 .sh-ball { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; font: 700 1.3rem/1 var(--mono, monospace); background: radial-gradient(circle at 35% 30%, #fff6d6, var(--gold) 60%, #a77a16); color: #2a1d00; }
 .sh-ball.on { outline: 4px solid var(--dancheong); transform: scale(1.15); }
 .sh-lucky { font: 700 clamp(5rem, 16vw, 10rem)/1 var(--display); color: var(--gold); text-shadow: 0 0 40px rgba(242,193,78,.5); }
+.sh-lucky.sm { font-size: clamp(2.6rem, 6vw, 4.5rem); }
 .sh-lucky small { font-size: .35em; margin-left: .1em; }
 .sh-lucky.spin { opacity: .85; filter: blur(.5px); }

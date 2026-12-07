@@ -280,7 +280,8 @@ export function mount(el, { db, fs }) {
   function drawPick() {
     if (!room?.draw) return null;
     const rows = luckyRows(solo, room.draw.num);
-    return { rows, winner: pickWinner(rows, winners, GAME_ID).winner };
+    const pk = pickWinner(rows, winners, GAME_ID);
+    return { rows, winner: pk.winner, skipped: pk.skipped };
   }
 
   // ── 그리기 ──
@@ -419,16 +420,19 @@ export function mount(el, { db, fs }) {
       else {
         const p = drawPick();
         const best = p.rows[0].gap;
-        const near = p.rows.filter(x => x.gap === best || (p.winner && x.id === p.winner.id));   // 가장 가까운 사람들 (+ 건너뛰어 내려간 우승자)
-        const rows = near.map(x => {
+        const near = p.rows.filter(x => x.gap === best);   // 가장 가까운 번호를 고른 사람들
+        // 5위까지 보여 줌 (+ 다른 게임 우승자를 건너뛰어 6위 밖에서 우승한 사람)
+        const list = p.rows.filter((x, i) => i < 5 || (p.winner && x.id === p.winner.id));
+        const rows = list.map(x => {
           const o = otherGameTitle(winners, x.id, GAME_ID, TITLES);
-          return `<div class="sh-final-row on ${p.winner && x.id === p.winner.id ? "first" : ""} ${o ? "skip" : ""}"><span class="r">🍀${x.n}</span>
+          return `<div class="sh-final-row on ${p.winner && x.id === p.winner.id ? "first" : ""} ${o ? "skip" : ""}"><span class="r">${x.rank}위 🍀${x.n}</span>
             <span class="n"><span class="nn">${esc(x.nick)}</span>${o ? ` <small>${esc(o)} 우승</small>` : ""}</span><span class="s mono">${fmtClock(x.at)} 정답</span></div>`;
         }).join("");
         const confirmed = winners[GAME_ID];
-        const w = p.winner;
-        body = `<div class="sh-lucky">🍀 ${d.num}<small>번</small></div>
+        const w = p.winner, sk = p.skipped;
+        body = `<div class="sh-lucky sm">🍀 ${d.num}<small>번</small></div>
           ${confirmed ? `<div class="sh-champ"><span class="emoji" aria-hidden="true">👑</span><span class="nm">${esc(confirmed.nick)}</span><span class="sc">H2맨틀 우승자</span></div>`
+            : w && sk.length ? `<p class="sh-note" style="font-size:1.1rem">${sk.map(x => esc(x.nick)).join(", ")} 님은 이미 다른 게임에서 우승해서, 우승은 <b style="color:var(--gold)">${esc(w.nick)}</b> 님 (${w.rank}위)</p>`
             : w ? `<p class="sh-note" style="font-size:1.1rem">${w.gap ? `${d.num}번은 없어서 가장 가까운 ${w.n}번` : `${d.num}번 일치`}${near.length > 1 ? `, ${near.length}명 중 가장 일찍 맞힌` : ""} <b style="color:var(--gold)">${esc(w.nick)}</b> 님!</p>`
             : `<p class="sh-note">맞힌 사람이 모두 다른 게임 우승자예요. 다시 추첨해 주세요.</p>`}
           <div class="sh-final">${rows}</div>`;
