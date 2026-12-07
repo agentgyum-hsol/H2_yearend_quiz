@@ -51,7 +51,7 @@ const BANK = [
   { t: "넌센스", e: ["🧊🥶", "🦆"], a: "언덕", lvl: 3, hintImg: pic("hint-eondeok.jpg"),
     alt: ["언duck"], m: "오리가 얼면? 언(얼은) + 덕(duck) = 언덕", d: "🧊🥶 언 🦆 오리(duck) = 언 덕" },
   { t: "유행어", e: ["👆🎁🤲🥯🍯"], a: "L을 가져가", lvl: 3,
-    hintImg: pic("hint-ltake.jpg"),
+    hintImg: pic("hint-ltake.gif"),
     alt: ["엘을 가져가", "L 가져가", "엘 가져가", "L을 가져가라"], m: "유행어 'L을 가져가'.", d: "👆🎁 가져가 🤲 🥯🍯 = L을 가져가" },
 
   // ── 예비 (동점 결승·교체용) ──
