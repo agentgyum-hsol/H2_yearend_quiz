@@ -121,10 +121,10 @@ function similarBoard(docs, row, table) {
 
 // ───────────────────────── 이모지 ─────────────────────────
 // 연습 문제는 본 게임 문제와 겹치지 않게 따로 둡니다.
-// 연습 문제: 유행어 "이게 제 이모지야". 정답 공개 때 원본 영상 썸네일을 보여 줍니다(못 불러오면 기본 썸네일, 그것도 안 되면 사진 없이).
-export const EMOJI_PRACTICE = { t: "유행어", e: ["👉", "🙋", "😀😎👽"], a: "이게 제 이모지야",
-  alt: ["이게 제 이모지야👽", "이게 내 이모지야", "이게 제 이모지에요", "이게 제 이모지예요"],
-  d: "👉 이게 🙋 제 😀😎👽 이모지야",
+// 연습 문제: 유행어 "이거 제 이모지야". 정답 공개 때 원본 영상 썸네일을 보여 줍니다(못 불러오면 기본 썸네일, 그것도 안 되면 사진 없이).
+export const EMOJI_PRACTICE = { t: "유행어", e: ["👉", "🙋", "😀😎👽"], a: "이거 제 이모지야",
+  alt: ["이거 제 이모지야👽", "이거 내 이모지야", "이거 제 이모지에요", "이거 제 이모지예요", "이게 제 이모지야"],
+  d: "👉 이거 🙋 제 😀😎👽 이모지야",
   img: { src: "https://i.ytimg.com/vi/EGYPVaQFPrI/oardefault.jpg?sqp=-oaymwEYCJUDENAFSFqQAgHyq4qpAwcIARUAAIhC&rs=AOn4CLDDRaBMvjuiaIuYMwxhgYY23_kJdQ",
     fallback: "https://i.ytimg.com/vi/EGYPVaQFPrI/hqdefault.jpg", credit: "사진: YouTube 영상 썸네일" } };
 const photo = img => img?.src ? `<figure class="tu-photo"><img src="${esc(img.src)}"${img.fallback ? ` data-fb="${esc(img.fallback)}"` : ""} alt="" referrerpolicy="no-referrer"

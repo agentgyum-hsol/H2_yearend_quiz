@@ -1,5 +1,5 @@
 // 이모지 퀴즈 참가자 화면 (휴대폰)
-import { ALL, MAIN, isReserve, LVL_NAME, durationFor, multFor, maxPoints, hintTime, hasHint, imageHint, choHint, chosung, isCorrect, normalize } from "./questions.js";
+import { ALL, MAIN, isReserve, LVL_NAME, durationFor, multFor, maxPoints, hintTime, hasHint, imageHint, choHint, chosung, isCorrect, normalize, lenHint } from "./questions.js";
 import { ROOM, loadStyle, esc } from "./common.js";
 import { ms } from "../../shared/db.js";
 
@@ -45,7 +45,7 @@ export function mount(el, { db, fs, player }) {
     if (room.phase === "lobby") {
       root.innerHTML = `<div class="ep-result">
         <div class="emoji" style="font-size:3rem" aria-hidden="true">🐋⚔️🐋 🦐💥</div>
-        <p class="ep-big">이게 제 이모지야👽</p>
+        <p class="ep-big">이거 제 이모지야👽</p>
         <ul class="rules">
           <li>화면에 나오는 이모지를 보고 정답을 써서 내세요</li>
           <li>속담, 사자성어, 노래 가사, 유행어, 드라마 제목이 섞여 나와요</li>
@@ -60,7 +60,7 @@ export function mount(el, { db, fs, player }) {
     else if (room.phase === "question") {
       const label = isReserve(room.q) ? "동점 결승 문제" : `Q${room.q + 1} / ${MAIN} · ${LVL_NAME[q.lvl]} ${maxPoints(q)}점`;
       root.innerHTML = `
-        ${q.t ? `<div class="ep-type">${esc(q.t)}</div>` : ""}
+        ${q.t || lenHint(q) ? `<div class="ep-type">${esc([q.t, lenHint(q)].filter(Boolean).join(" · "))}</div>` : ""}
         <div class="ep-meta"><span class="pill">${label}</span><span class="ep-timer" id="epTimer"></span></div>
         <div class="ep-emoji" aria-label="이모지 문제">${q.e.map(r => `<span>${r}</span>`).join("")}</div>
         <div class="ep-hint" id="epHint"></div>

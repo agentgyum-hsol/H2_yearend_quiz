@@ -1,5 +1,5 @@
 // 이모지 퀴즈 운영자 화면 (프로젝터용)
-import { ALL, MAIN, isReserve, LVL_NAME, GRACE_MS, HIDE_LAST, durationFor, multFor, maxPoints, hintTime, hasHint, imageHint, choHint, isCorrect, similarity, CLOSE_HIDE, normalize, points, chosung } from "./questions.js";
+import { ALL, MAIN, isReserve, LVL_NAME, GRACE_MS, HIDE_LAST, durationFor, multFor, maxPoints, hintTime, hasHint, imageHint, choHint, isCorrect, similarity, CLOSE_HIDE, normalize, points, chosung, lenHint } from "./questions.js";
 import { ROOM, loadStyle, esc, ranked, photoHtml } from "./common.js";
 import { ms } from "../../shared/db.js";
 import { GAMES } from "../../shared/games.js";
@@ -21,7 +21,7 @@ export function mount(el, { db, fs }) {
   const unsubs = [];
 
   el.innerHTML = `<div class="eh">
-    <div class="eh-top"><div class="display" style="font-size:1.5rem">이게 제 <span style="color:var(--dancheong)">이모지</span>야👽</div><div class="meta" id="ehMeta"></div></div>
+    <div class="eh-top"><div class="display" style="font-size:1.5rem">이거 제 <span style="color:var(--dancheong)">이모지</span>야👽</div><div class="meta" id="ehMeta"></div></div>
     <div class="eh-progress"><i id="ehBar" style="width:0%"></i></div>
     <div class="eh-mid">
       <aside class="eh-side eh-wrong" id="ehWrong" aria-label="지금 들어온 오답"></aside>
@@ -182,7 +182,7 @@ export function mount(el, { db, fs }) {
       $("ehMeta").innerHTML = `<span class="pill">${MAIN}문제</span><span class="pill">참가 ${players.length}명</span>`;
       $("ehStage").innerHTML = `
         <div class="emoji" style="font-size:clamp(2.4rem,7vw,4.5rem)" aria-hidden="true">🐋⚔️🐋 🦐💥</div>
-        <h1 class="eh-title">이게 제 <span>이모지</span>야👽</h1>
+        <h1 class="eh-title">이거 제 <span>이모지</span>야👽</h1>
         <ul class="rules eh-mean">
           <li>이모지를 보고 정답을 휴대폰에 써 주세요. 1인 1폰, 각자 풀기!</li>
           <li>속담으로 몸풀고, 사자성어·노래 가사·유행어·드라마 제목이 섞여 나와요. 어려움은 <b>넌센스</b>! 문제마다 <b>유형</b>을 알려 드려요</li>
@@ -198,7 +198,7 @@ export function mount(el, { db, fs }) {
       $("ehMeta").innerHTML = meta(q);
       $("ehStage").innerHTML = `
         <div class="qnum mono muted">${isReserve(room.q) ? "동점 결승 문제" : `Q${room.q + 1}`}${` · 최고 ${maxPoints(q)}점`}</div>
-        ${q.t ? `<div class="eh-type">${esc(q.t)}</div>` : ""}
+        ${q.t || lenHint(q) ? `<div class="eh-type">${esc([q.t, lenHint(q)].filter(Boolean).join(" · "))}</div>` : ""}
         ${emojiHtml(q)}
         <div class="eh-row"><div class="eh-timer" id="ehTimer"></div><div class="eh-count" id="ehCount"></div></div>
         <div class="eh-hint" id="ehHint"></div>

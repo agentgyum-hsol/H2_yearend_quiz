@@ -1,4 +1,4 @@
-// '이게 제 이모지야👽' 문제. lvl 1 쉬움, 2 보통, 3 어려움.
+// '이거 제 이모지야👽' 문제. lvl 1 쉬움, 2 보통, 3 어려움.
 // e: 이모지 줄들, a: 정답, alt: 정답으로 인정할 다른 표현(넉넉히), m: 뜻, d: 정답 공개 때 이모지 풀이
 // t: 문제 유형. 운영자·참가자 화면 위에 그대로 표시됩니다 (속담, 사자성어, 노래 가사, 유행어, 드라마 제목, 넌센스 …).
 // img: 정답 공개 때 큰 화면에 띄울 사진 {src, credit, fallback?}. 못 불러오면 사진 자리만 빠지고 나머지는 그대로 나와요.
@@ -50,9 +50,9 @@ const BANK = [
     alt: ["늙은크크", "늙크"], m: "유행어 '늙크크'.", d: "👶🏻❌ 어리지 않은(늙) 🤭🤭 크크 = 늙크크" },
   { t: "넌센스", e: ["🧊🥶", "🦆"], a: "언덕", lvl: 3, hintImg: pic("hint-eondeok.jpg"),
     alt: ["언duck"], m: "오리가 얼면? 언(얼은) + 덕(duck) = 언덕", d: "🧊🥶 언 🦆 오리(duck) = 언 덕" },
-  { t: "유행어", e: ["👆🎁🤲🥯🍯"], a: "L을 가져가", lvl: 3,
-    hintImg: pic("hint-ltake.jpg"),
-    alt: ["엘을 가져가", "L 가져가", "엘 가져가", "L을 가져가라"], m: "유행어 'L을 가져가'.", d: "👆🎁 가져가 🤲 🥯🍯 = L을 가져가" },
+  { t: "유행어", e: ["👆🎁🤲"], a: "L을 가져가", lvl: 3,
+    hintImg: pic("hint-ltake.gif"),
+    alt: ["엘을 가져가", "L 가져가", "엘 가져가", "L을 가져가라"], m: "유행어 'L을 가져가'.", d: "👆🎁 가져가 🤲 = L을 가져가" },
 
   // ── 예비 (동점 결승·교체용) ──
   { t: "유행어", e: ["🫵🌡️🌧️🌡️"], a: "니온앤비욘드", lvl: 3, reserve: true,
@@ -69,6 +69,13 @@ const BANK = [
 ];
 
 // 본 게임 15문제(쉬움 속담 4, 보통 사자성어·노래 2·유행어 2·드라마 6, 어려움 넌센스 5)와 예비 5문제. room.q 는 ALL 의 순번.
+// 어려움 문제는 정답 글자 수를 알려 줌. 띄어쓰기는 빼고 세고, 여러 단어면 (2+2)처럼 나눠 보여 줌.
+export function lenHint(q) {
+  if (q.lvl !== 3) return "";
+  const w = String(q.a).trim().split(/\s+/).map(s => [...s].length);
+  const n = w.reduce((a, b) => a + b, 0);
+  return w.length > 1 ? `${n}글자 (${w.join("+")})` : `${n}글자`;
+}
 export const QUESTIONS = BANK.filter(q => !q.reserve);
 export const RESERVE = BANK.filter(q => q.reserve);
 export const ALL = [...QUESTIONS, ...RESERVE];
