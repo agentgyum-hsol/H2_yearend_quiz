@@ -69,6 +69,13 @@ const BANK = [
 ];
 
 // 본 게임 15문제(쉬움 속담 4, 보통 사자성어·노래 2·유행어 2·드라마 6, 어려움 넌센스 5)와 예비 5문제. room.q 는 ALL 의 순번.
+// 어려움 문제는 정답 글자 수를 알려 줌. 띄어쓰기는 빼고 세고, 여러 단어면 (2+2)처럼 나눠 보여 줌.
+export function lenHint(q) {
+  if (q.lvl !== 3) return "";
+  const w = String(q.a).trim().split(/\s+/).map(s => [...s].length);
+  const n = w.reduce((a, b) => a + b, 0);
+  return w.length > 1 ? `${n}글자 (${w.join("+")})` : `${n}글자`;
+}
 export const QUESTIONS = BANK.filter(q => !q.reserve);
 export const RESERVE = BANK.filter(q => q.reserve);
 export const ALL = [...QUESTIONS, ...RESERVE];

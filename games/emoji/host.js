@@ -1,5 +1,5 @@
 // 이모지 퀴즈 운영자 화면 (프로젝터용)
-import { ALL, MAIN, isReserve, LVL_NAME, GRACE_MS, HIDE_LAST, durationFor, multFor, maxPoints, hintTime, hasHint, imageHint, choHint, isCorrect, similarity, CLOSE_HIDE, normalize, points, chosung } from "./questions.js";
+import { ALL, MAIN, isReserve, LVL_NAME, GRACE_MS, HIDE_LAST, durationFor, multFor, maxPoints, hintTime, hasHint, imageHint, choHint, isCorrect, similarity, CLOSE_HIDE, normalize, points, chosung, lenHint } from "./questions.js";
 import { ROOM, loadStyle, esc, ranked, photoHtml } from "./common.js";
 import { ms } from "../../shared/db.js";
 import { GAMES } from "../../shared/games.js";
@@ -198,7 +198,7 @@ export function mount(el, { db, fs }) {
       $("ehMeta").innerHTML = meta(q);
       $("ehStage").innerHTML = `
         <div class="qnum mono muted">${isReserve(room.q) ? "동점 결승 문제" : `Q${room.q + 1}`}${` · 최고 ${maxPoints(q)}점`}</div>
-        ${q.t ? `<div class="eh-type">${esc(q.t)}</div>` : ""}
+        ${q.t || lenHint(q) ? `<div class="eh-type">${esc([q.t, lenHint(q)].filter(Boolean).join(" · "))}</div>` : ""}
         ${emojiHtml(q)}
         <div class="eh-row"><div class="eh-timer" id="ehTimer"></div><div class="eh-count" id="ehCount"></div></div>
         <div class="eh-hint" id="ehHint"></div>
