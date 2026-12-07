@@ -5,10 +5,10 @@
 // 주문: 슬라이더에서 손 떼고 3초 동안 안 건드리면 자동 주문. 버튼을 누르면 바로 주문.
 // 가격 흐름은 폰에서 직접 계산(서버 읽기 없음). 비율은 종목별 슬라이더로 정함.
 // 팀전: 처음에 1~10팀 중 우리 팀을 고름(로비에서는 바꿀 수 있음). 자산·순위·주문은 팀 하나로 같이 씀.
-//   주문은 팀 대표(운영자가 지정, 미지정이면 이름순 첫 팀원) 폰에서만. 다른 팀원 폰은 팀 비율·찌라시·투표만 보임.
+//   주문은 팀 대표(운영자가 지정, 미지정이면 이름순 첫 팀원) 폰에서만. 다른 팀원 폰은 팀 비율·찌라시만 보임.
 // 캐시 피하기: 운영·참가 화면이 host.js?v=… 로 불러오면 data.js·css 도 같은 v 로 새로 받음(예전 코드가 섞이지 않게)
 const V = new URL(import.meta.url).search;
-const { ASSETS, INVEST, ROUNDS, ZERO, START_MONEY, MARKET_SECONDS, PRE_SECONDS, MARKET_WALL, preOf, FLASH_SECONDS, SLIDER_LOCK_SECONDS, VOTE_BONUS, inFlash, TRADE_COOLDOWN_MS, TOP_N, BOSS_TAG, AUTO_ORDER_MS, ALL_IN_SECONDS,
+const { ASSETS, INVEST, ROUNDS, ZERO, START_MONEY, MARKET_SECONDS, PRE_SECONDS, MARKET_WALL, preOf, FLASH_SECONDS, SLIDER_LOCK_SECONDS, inFlash, TRADE_COOLDOWN_MS, TOP_N, BOSS_TAG, AUTO_ORDER_MS, ALL_IN_SECONDS,
   tickAt, flashLeft, moveOf, tipFor, pricePath, valueAt,
   cashOf, sameAlloc, toMs, won, pct, cls, arrow, esc, lineChart, loadCss, TEAMS, teamId, teamName, newTeamPort, repOf } = await import('./data.js' + V);
 
@@ -26,10 +26,9 @@ export function mount(el, ctx) {
   const portRef = tid => fs.doc(db, 'rooms', GAME, 'portfolios', tid);
   const winRef = fs.doc(db, 'winners', GAME);
   const tradeCol = (run, r) => fs.collection(db, 'rooms', GAME, `trades_${run}_${r}`);
-  const voteRef = (run, r) => fs.doc(db, 'rooms', GAME, `votes_${run}_${r}`, player.id); // 회장님 믿음 투표 (개인)
   const ts = () => (fs.serverTimestamp ? fs.serverTimestamp() : Date.now());
 
-  let room = null, mine = null, myTrades = [], key = '', unTr = null, unVote = null, myVote = null, winner = null;
+  let room = null, mine = null, myTrades = [], key = '', unTr = null, winner = null;
   let members = {}, tid = null, unMine = null, seenTrades = 0, mateNote = '';
   let autoAt = 0, draft = null, offset = 0, lastSent = 0, lockUntil = 0, busy = false, err = '', dragging = false, pending = false, stageKey = '';
 
@@ -75,9 +74,8 @@ export function mount(el, ctx) {
   function bindRound() {
     const k = (room?.runId || '') + '_' + (room?.round ?? 0) + '_' + (tid || '');
     if (k === key) return;
-    key = k; draft = null; myTrades = []; seenTrades = 0; mateNote = ''; unTr && unTr(); unVote && unVote(); myVote = null; unTr = unVote = null;
+    key = k; draft = null; myTrades = []; seenTrades = 0; mateNote = ''; unTr && unTr(); unTr = null;
     if (!room?.runId) return;
-    unVote = fs.onSnapshot(voteRef(room.runId, room.round), v => { myVote = v.exists() ? v.data().trust : null; render(); });
     if (tid) unTr = fs.onSnapshot(fs.query(tradeCol(room.runId, room.round), fs.where('pid', '==', tid)), q => {
       myTrades = q.docs.map(d => d.data());
       // 팀원이 새로 주문하면: 내가 만지던 비율은 지우고(드래그 중이면 그대로) 누가 주문했는지 알려 줌
@@ -221,10 +219,6 @@ export function mount(el, ctx) {
       fs.setDoc(memRef, { nick: player.nick, team: no }, { merge: true }).catch(() => { err = '팀을 고르지 못했어요. 다시 눌러 주세요.'; render(); });
     }
     else if (a === 'undo') { draft = null; autoAt = 0; render(true); }
-    else if (a === 'vote') {
-      const trust = t.dataset.v === '1'; myVote = trust; render();
-      fs.setDoc(voteRef(room.runId, room.round), { pid: player.id, nick: player.nick, trust, at: ts() }).catch(() => { err = '투표하지 못했어요. 다시 눌러 주세요.'; render(); });
-    }
     else if (a === 'cash') { if (!lockLeft()) { draft = { ...ZERO }; render(true); armAuto(); } }
   });
 
@@ -330,7 +324,6 @@ export function mount(el, ctx) {
           <li>주문은 <b>팀 대표</b>(운영자가 지정) 폰에서만. 팀원 폰에는 우리 팀 비율이 떠요</li>
           <li>운영자가 열면 <b>${PRE_SECONDS}초 프리장</b>: 본장 시작 가격으로 시초 주문</li>
           <li><b>${T}초 본장</b>: 슬라이더로 비율을 바꿔 주문. 언제든 몇 번이든 바꿀 수 있어요. 주문하면 팀 슬라이더 <b>${SLIDER_LOCK_SECONDS}초 잠김</b>(속보 중엔 잠김 없음)</li>
-          <li><b>회장님 조언 투표</b>: 따를지 말지 맞히면 맞힌 팀원 1명당 우리 팀 <b>+${won(VOTE_BONUS)}</b></li>
           <li>본장 중간 <b>추가 속보</b>: 장이 ${FLASH_SECONDS}초 멈추고 팀 회의. 큰 화면에 모든 팀의 평균 비율 공개</li>
           <li>슬라이더에서 손 떼고 <b>${AUTO_ORDER_MS / 1000}초</b> 지나면 자동 주문 (버튼으로 바로 주문도 OK)</li>
           <li>마지막 라운드는 등락 2배 <b>더블 찬스</b></li>
@@ -339,15 +332,10 @@ export function mount(el, ctx) {
   }
   function vNews() {
     const r = ROUNDS[room.round];
-    // 순서 (AG 2026-12-04): 현황 → 임삼성 투표 → 나만 아는 찌라시 → 투자 슬라이더 → (회색) 게임 방법
+    // 순서 (AG 2026-12-04, 투표는 2026-12-07 뺌): 현황 → 나만 아는 찌라시 → 투자 슬라이더 → (회색) 게임 방법
     // 현황은 맨 위 팀 자산 카드(header)와 이 줄
     return `<div class="stack" style="gap:12px">
       <div class="eyebrow">라운드 ${room.round + 1} / ${ROUNDS.length} · 뉴스는 <b style="color:var(--accent)">큰 화면</b>에서 📺${r.double ? ' · <b style="color:var(--accent)">더블 찬스 ×2</b>' : ''}</div>
-      <div class="boss-s stack" style="gap:8px"><div><b>임삼성 회장</b> <span class="boss-tag">${BOSS_TAG}</span><br>회장님 조언, 이번에도 맞을까요?<br><b style="color:var(--accent)">맞히면 우리 팀 +${won(VOTE_BONUS)}</b> <span class="muted" style="font-size:.85rem">(맞힌 팀원 1명당)</span></div>
-        <div class="row" style="gap:8px;flex-wrap:nowrap">
-          <button class="btn ${myVote === true ? 'primary' : 'ghost'}" style="flex:1" data-a="vote" data-v="1" ${room.runId ? '' : 'disabled'}>👍 따른다</button>
-          <button class="btn ${myVote === false ? 'primary' : 'ghost'}" style="flex:1" data-a="vote" data-v="0" ${room.runId ? '' : 'disabled'}>🙅 안 따른다</button></div>
-        ${myVote == null ? '' : '<span class="muted" style="font-size:.85rem">투표 완료! 장 마감 결과로 판정해요. 바꿀 수 있어요</span>'}</div>
       ${tipBox()}
       ${controls()}
       <div class="howto dim"><b class="howto-t">게임 방법</b>
@@ -406,8 +394,7 @@ export function mount(el, ctx) {
       ${settled ? `<p class="muted" style="font-size:.9rem">팀 주문 ${mine.trades || 0}번 · 마감 때 비율: ${allocText(mine.lastAlloc || ZERO)}</p>` : ''}
       ${(() => { const t = tipFor(player.id, room.round); return `<div class="tip"><b class="tag">내 찌라시는… ${t.real ? '진짜였어요!' : '가짜였어요!'}</b>${esc(t.text)}</div>`; })()}
       <div class="boss-s"><b>임삼성 회장</b> ${r.bossWrong ? '🙈 헛다리!' : '🎯 적중!'} <span class="muted">“${esc(r.boss)}”</span>
-        ${myVote == null ? '' : `<br><b>${myVote !== !!r.bossWrong ? `내 판단 적중 👏 우리 팀 +${won(VOTE_BONUS)}` : '내 판단은 빗나감 😅'}</b>`}
-        ${settled && mine.voteHits ? `<br><span class="muted">우리 팀 투표 보너스 <b class="up">+${won(mine.voteBonus)}</b> (${mine.voteHits}명 적중)</span>` : ''}</div>
+</div>
       <p class="muted" style="font-size:.95rem">${r.twist}</p>
     </div>`;
   }
@@ -421,6 +408,6 @@ export function mount(el, ctx) {
 
   return function unmount() {
     clearInterval(liveTimer); clearInterval(autoTimer); document.removeEventListener('visibilitychange', onVis);
-    unRoom(); unMem(); unMine && unMine(); unWin(); unTr && unTr(); unVote && unVote(); el.innerHTML = '';
+    unRoom(); unMem(); unMine && unMine(); unWin(); unTr && unTr(); el.innerHTML = '';
   };
 }
