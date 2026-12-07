@@ -45,7 +45,7 @@ export function mount(el, { db, fs, player }) {
     if (room.phase === "lobby") {
       root.innerHTML = `<div class="ep-result">
         <div class="emoji" style="font-size:3rem" aria-hidden="true">🐋⚔️🐋 🦐💥</div>
-        <p class="ep-big">이게 제 이모지야👽</p>
+        <p class="ep-big">이거 제 이모지야👽</p>
         <ul class="rules">
           <li>화면에 나오는 이모지를 보고 정답을 써서 내세요</li>
           <li>속담, 사자성어, 노래 가사, 유행어, 드라마 제목이 섞여 나와요</li>
