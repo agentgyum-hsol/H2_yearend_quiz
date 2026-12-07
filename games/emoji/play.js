@@ -48,7 +48,7 @@ export function mount(el, { db, fs, player }) {
         <p class="ep-big">이거 제 이모지야👽</p>
         <ul class="rules">
           <li>화면에 나오는 이모지를 보고 정답을 써서 내세요</li>
-          <li>속담, 사자성어, 노래 가사, 유행어, 드라마 제목이 섞여 나와요</li>
+          <li>속담으로 몸풀고, 사자성어·노래 가사·유행어·드라마 제목이 섞여 나와요. 어려움은 <b>넌센스와 유행어</b>가 나와요</li>
           <li>어려움은 넌센스! 말장난으로 풀어요</li>
           <li>빨리 맞힐수록 점수가 높아요</li>
           <li>최고 점수 쉬움 100 · 보통 200 · 어려움 300점, 빨리 낼수록 높아요</li>
@@ -60,7 +60,7 @@ export function mount(el, { db, fs, player }) {
     else if (room.phase === "question") {
       const label = isReserve(room.q) ? "동점 결승 문제" : `Q${room.q + 1} / ${MAIN} · ${LVL_NAME[q.lvl]} ${maxPoints(q)}점`;
       root.innerHTML = `
-        ${q.t || lenHint(q) ? `<div class="ep-type">${esc([q.t, lenHint(q)].filter(Boolean).join(" · "))}</div>` : ""}
+        ${q.t ? `<div class="ep-type">${esc(q.t)}</div>` : ""}
         <div class="ep-meta"><span class="pill">${label}</span><span class="ep-timer" id="epTimer"></span></div>
         <div class="ep-emoji" aria-label="이모지 문제">${q.e.map(r => `<span>${r}</span>`).join("")}</div>
         <div class="ep-hint" id="epHint"></div>
@@ -153,7 +153,7 @@ export function mount(el, { db, fs, player }) {
     if (hint && (hint.dataset.on === "1") !== on) {
       const cq = ALL[room.q];
       hint.dataset.on = on ? "1" : "";
-      hint.innerHTML = !on ? "" : imageHint(cq) ? `<img class="ep-hint-img" src="${esc(cq.hintImg)}" alt="그림 힌트">` : esc(choHint(cq));
+      hint.innerHTML = !on ? "" : imageHint(cq) ? `${lenHint(cq) ? `<div class="ep-len">${lenHint(cq)}</div>` : ""}<img class="ep-hint-img" src="${esc(cq.hintImg)}" alt="그림 힌트">` : esc(choHint(cq));
     }
     if (s <= 0) {
       const b = root.querySelector("#epBtn"), i = root.querySelector("#epText");

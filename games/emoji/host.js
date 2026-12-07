@@ -185,7 +185,7 @@ export function mount(el, { db, fs }) {
         <h1 class="eh-title">이거 제 <span>이모지</span>야👽</h1>
         <ul class="rules eh-mean">
           <li>이모지를 보고 정답을 휴대폰에 써 주세요. 1인 1폰, 각자 풀기!</li>
-          <li>속담으로 몸풀고, 사자성어·노래 가사·유행어·드라마 제목이 섞여 나와요. 어려움은 <b>넌센스</b>! 문제마다 <b>유형</b>을 알려 드려요</li>
+          <li>속담으로 몸풀고, 사자성어·노래 가사·유행어·드라마 제목이 섞여 나와요. 어려움은 <b>넌센스와 유행어</b>가 나와요. 문제마다 <b>유형</b>을 알려 드려요</li>
           <li>최고 점수 <b>쉬움 100 · 보통 200 · 어려움 300점</b>, 시간이 갈수록 똑같이 깎여 마감 때 절반</li>
           <li>시간 절반이 지나면 <b>초성 힌트</b>, 어려움은 <b>그림 힌트</b> (힌트는 점수와 상관없어요)</li>
           <li>어려움 문제는 제한 시간 40초</li>
@@ -198,7 +198,7 @@ export function mount(el, { db, fs }) {
       $("ehMeta").innerHTML = meta(q);
       $("ehStage").innerHTML = `
         <div class="qnum mono muted">${isReserve(room.q) ? "동점 결승 문제" : `Q${room.q + 1}`}${` · 최고 ${maxPoints(q)}점`}</div>
-        ${q.t || lenHint(q) ? `<div class="eh-type">${esc([q.t, lenHint(q)].filter(Boolean).join(" · "))}</div>` : ""}
+        ${q.t ? `<div class="eh-type">${esc(q.t)}</div>` : ""}
         ${emojiHtml(q)}
         <div class="eh-row"><div class="eh-timer" id="ehTimer"></div><div class="eh-count" id="ehCount"></div></div>
         <div class="eh-hint" id="ehHint"></div>
@@ -317,7 +317,7 @@ export function mount(el, { db, fs }) {
     if (on !== hintShown || !$("ehHint").innerHTML !== !on) {
       hintShown = on;
       $("ehHint").innerHTML = !on ? "" : imageHint(q)
-        ? `<small>그림 힌트</small><img class="eh-hint-img" src="${esc(q.hintImg)}" alt="그림 힌트">`
+        ? `<small>그림 힌트</small>${lenHint(q) ? `<div class="eh-len">${lenHint(q)}</div>` : ""}<img class="eh-hint-img" src="${esc(q.hintImg)}" alt="그림 힌트">`
         : `<small>초성 힌트 · ${choHint(q).replace(/\s/g, "").length}글자</small>${esc(choHint(q))}`;
       const hb = $("hintBtn"); if (hb) hb.hidden = on;
     }
