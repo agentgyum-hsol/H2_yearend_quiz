@@ -101,6 +101,8 @@ export function mount(el, { db, fs, player, closed = false }) {
     if (closed) return view === "landing" ? "landing" : view === "thanks" && solved() ? "thanks" : loaded ? "closed" : "wait";
     // 아직 한 번도 안 넣은 사람은 처음에 설명부터
     if (view == null && loaded && !introSeen(player.id) && !(me?.list || []).length) return "intro";
+    // '설명 다시 보기 · 연습'은 열리기 전(오전 9시 전)에도 보여야 함. 전엔 아래 "pre"에 막혀 버튼이 안 먹었음
+    if (view === "intro") return "intro";
     if (!soloOpen()) return "pre";
     if (view) return view;
     return solved() ? "landing" : "play";
