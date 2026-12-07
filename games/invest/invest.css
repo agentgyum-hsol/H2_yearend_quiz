@@ -293,3 +293,9 @@
 .inv-play .who{font-size:.85rem;color:var(--muted)}
 .inv-play .who b{color:var(--fg)}
 .inv-host .chip.rep{border-color:rgba(255,196,61,.6);font-weight:700}
+
+/* 장 중 비율 변경 가능 안내 (AG 2026-12-07) */
+.inv .hint-live{border:1px solid var(--accent);color:var(--fg);background:rgba(255,196,61,.10);border-radius:10px;padding:8px 12px;font-size:.9rem;line-height:1.35;animation:hintPulse 2.4s ease-in-out infinite}
+.inv .hint-live.big{font-size:1.2rem;padding:10px 16px;text-align:center}
+@keyframes hintPulse{0%,100%{box-shadow:0 0 0 0 rgba(255,196,61,0)}50%{box-shadow:0 0 0 4px rgba(255,196,61,.25)}}
+@media (prefers-reduced-motion:reduce){.inv .hint-live{animation:none}}

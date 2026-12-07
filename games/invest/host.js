@@ -12,6 +12,7 @@ const { ASSETS, INVEST, ROUNDS, ZERO, START_MONEY, MARKET_SECONDS, PRE_SECONDS, 
 import { watchWinners, pickWinner, otherGameTitle, confirmWinner, clearWinner } from '../../shared/winners.js';
 
 const GAME = 'invest';
+const AUTO_HINT = '3초 뒤 자동 주문';
 const TITLES = { emoji: '이게 제 이모지야👽', invest: '반도체왕 임삼성', similar: 'H2맨틀' };
 const PHASE_LABEL = { news: '뉴스·토의', market: '장', reveal: '결과' };
 const newRun = () => Date.now().toString(36);
@@ -25,10 +26,9 @@ export function mount(el, ctx) {
   const portCol = fs.collection(db, 'rooms', GAME, 'portfolios');
   const memCol = fs.collection(db, 'rooms', GAME, 'members'); // 팀 소속
   const tradeCol = (run, r) => fs.collection(db, 'rooms', GAME, `trades_${run}_${r}`);
-  const voteCol = (run, r) => fs.collection(db, 'rooms', GAME, `votes_${run}_${r}`); // 회장님 믿음 투표
   const ts = () => (fs.serverTimestamp ? fs.serverTimestamp() : Date.now());
 
-  let room = null, ports = {}, trades = [], tradeKey = '', unTrades = null, votes = [], unVotes = null, winners = {}, roster = [], members = {};
+  let room = null, ports = {}, trades = [], tradeKey = '', unTrades = null, winners = {}, roster = [], members = {};
   let ui = { pick: null, manage: false, confirm: null, revealed: 0, revealKey: '', busy: false, err: '', settling: '' };
   let timer = null;
 
@@ -49,8 +49,6 @@ export function mount(el, ctx) {
     if (key !== tradeKey) {
       unTrades && unTrades(); trades = []; tradeKey = key;
       unTrades = fs.onSnapshot(tradeCol(room.runId, room.round), s => { trades = s.docs.map(d => d.data()); allIn(); render(); });
-      unVotes && unVotes(); votes = [];
-      unVotes = fs.onSnapshot(voteCol(room.runId, room.round), s => { votes = s.docs.map(d => d.data()); render(); });
     }
     if (room.phase === 'reveal' && ui.revealKey !== key) startReveal(key);
     render();
@@ -371,7 +369,7 @@ export function mount(el, ctx) {
           <li>주문은 <b>팀 대표</b> 폰에서만 (운영자가 지정). 팀원 폰에는 우리 팀 비율이 실시간으로 떠요</li>
           <li>운영자가 고르면 <b>${PRE}초 프리장</b>(시초 주문) → <b>${T}초 본장</b></li>
           <li>본장 중간 <b>추가 속보</b>: 장이 ${FLASH_SECONDS}초 멈추고 팀 회의. 이때만 <b>모든 팀의 평균 비율</b> 공개</li>
-          <li>${BOSS_TAG}, <b>임삼성 회장</b>의 한마디도 나와요. 거래 수수료: 본장 주문 뒤 팀 슬라이더 <b>${SLIDER_LOCK_SECONDS}초 잠김</b></li>
+          <li>${BOSS_TAG}, <b>임삼성 회장</b>의 한마디도 나와요. 거래 수수료: 본장 주문 뒤 팀 슬라이더 <b>${SLIDER_LOCK_SECONDS}초 잠김</b>(속보 중엔 없음)</li>
           <li>마지막 라운드는 등락 2배 <b>더블 찬스</b></li>
         </ul>
         <div class="card stack" style="gap:8px">
@@ -435,8 +433,7 @@ export function mount(el, ctx) {
         <b class="talk-line">💬 팀 작전 회의! 팀원마다 <span style="color:var(--accent)">다른</span> 비밀 찌라시를 모아 진짜를 가려내세요</b></div>
       ${r.double ? doubleBanner() : ''}
       <article class="news"><div class="when">${r.when}</div><h2>${r.title}</h2><ul>${r.bullets.map(b => `<li>${b}</li>`).join('')}</ul></article>
-      ${bossHtml(r)}
-      ${votePanel(r, false)}`, totalSide());
+      ${bossHtml(r)}`, totalSide());
   }
 
   function vPre() {
@@ -479,7 +476,7 @@ export function mount(el, ctx) {
       ${fl ? `<div class="flash" role="alert"><div class="row" style="justify-content:space-between;align-items:center">
           <span class="flash-tag">추가 속보 · 장 정지 · 토의 타임</span><span class="clock num">${fl}<span>초</span></span></div>
         <h2>${r.flash.title}</h2><ul>${r.flash.bullets.map(b => `<li>${b}</li>`).join('')}</ul>
-        <div class="muted" style="font-size:1.1rem">💬 팀 회의 타임! 지금 주문하면 멈춘 가격으로 체결, ${fl}초 뒤 장 재개</div>
+        <div class="muted" style="font-size:1.1rem">💬 팀 회의 타임! 지금은 <b style="color:var(--fg)">잠김 없이</b> 몇 번이든 비율을 바꿀 수 있어요. 멈춘 가격으로 체결, ${fl}초 뒤 장 재개</div>
         ${crowdPanel()}</div>` : ''}
       <div class="card chart-card">
         <div class="row" style="justify-content:space-between;align-items:flex-end;flex-wrap:nowrap">
@@ -488,7 +485,8 @@ export function mount(el, ctx) {
         </div>
         <div class="chart-fill">${lineChart(series, T + 1, tick, { h: 300 })}</div>
         <div class="row" style="gap:18px">${INVEST.map(a => { const c = (pricePath(room.round, a.id)[tick] - 1) * 100; return `<span class="row" style="gap:6px;font-size:1.1rem"><span class="dot" style="background:${a.color}"></span><b>${a.short}</b><span class="num ${cls(c)}">${arrow(c)} ${pct(Math.abs(c), false)}</span></span>`; }).join('')}</div>
-      </div>`, side('팀 실시간 순위 · 이번 라운드', live, 'round'));
+      </div>
+      ${fl ? '' : `<div class="hint-live big">📱 장 중에도 <b>언제든 비율을 바꿀 수 있어요</b>. 팀 대표 폰 슬라이더를 움직이면 ${AUTO_HINT}</div>`}`, side('팀 실시간 순위 · 이번 라운드', live, 'round'));
   }
 
   function vReveal() {
@@ -503,7 +501,7 @@ export function mount(el, ctx) {
       <div class="row" style="justify-content:space-between;flex-wrap:nowrap"><div class="stack" style="gap:4px;min-width:0"><div class="eyebrow">라운드 ${room.round + 1} · 장 마감</div><h2 style="font-size:clamp(1.3rem,2.4vw,1.8rem)">${r.title}${r.double ? ' <span style="color:var(--accent)">· 더블 찬스 ×2</span>' : ''}</h2></div>${done ? '' : '<button class="btn ghost" data-a="skip">한 번에 공개</button>'}</div>
       <div class="moves">${cards}</div>
       ${done ? `<div class="rv-grid">
-        <div class="stack" style="gap:12px;min-width:0">${bossVerdict(r)}${votePanel(r, true)}<div class="twist">${r.twist}</div></div>
+        <div class="stack" style="gap:12px;min-width:0">${bossVerdict(r)}<div class="twist">${r.twist}</div></div>
         <div class="stack" style="gap:10px;min-width:0">${interview()}${tipsVerdict(r)}</div>
       </div>` : ''}`, done ? side('팀 누적 순위', rankList(ports), 'reveal') : totalSide());
   }
@@ -524,16 +522,6 @@ export function mount(el, ctx) {
     const c = crowdAlloc();
     return `<div class="herd stack" style="gap:8px"><div class="eyebrow" style="color:var(--fg)">👀 지금 모든 팀의 투자 비율 (평균)</div>
       <div class="crowd-bar">${ASSETS.map(x => c[x.id] >= 0.5 ? `<span style="flex:${c[x.id]};background:${x.color}">${c[x.id] >= 7 ? `${x.short} ${Math.round(c[x.id])}%` : ''}</span>` : '').join('')}</div></div>`;
-  }
-
-  // 회장님 믿음 투표. after=true(결과 화면)면 누가 맞혔는지 함께 보여 줌
-  function votePanel(r, after) {
-    const yes = votes.filter(v => v.trust).length, no = votes.length - yes, n = votes.length, py = n ? Math.round(yes / n * 100) : 50;
-    if (after && !n) return '';
-    const win = after ? (r.bossWrong ? `안 따른 ${no}명 승리!` : `따른 ${yes}명 승리!`) : '';
-    return `<div class="card stack" style="gap:8px;padding:14px 16px">
-      <div class="row" style="justify-content:space-between"><div class="eyebrow">🗳 회장님 촉, 따른다? 안 따른다?</div><b>${after ? win : `${n}명 투표`}</b></div>
-      <div class="vote-bar"><span class="y" style="flex:${n ? yes : 1}">👍 따른다 ${yes}명${n ? ` · ${py}%` : ''}</span><span class="n" style="flex:${n ? no : 1}">🙅 안 따른다 ${no}명${n ? ` · ${100 - py}%` : ''}</span></div></div>`;
   }
 
   // 인터뷰 카드: 이번 라운드 수익률 최고·최저 팀. 사회자가 마이크를 넘길 팀
@@ -591,6 +579,6 @@ export function mount(el, ctx) {
   }
 
   return function unmount() {
-    clearInterval(timer); clearInterval(tickTimer); unRoom(); unPorts(); unWin(); unRoster(); unMem(); unTrades && unTrades(); unVotes && unVotes(); el.innerHTML = '';
+    clearInterval(timer); clearInterval(tickTimer); unRoom(); unPorts(); unWin(); unRoster(); unMem(); unTrades && unTrades(); el.innerHTML = '';
   };
 }
